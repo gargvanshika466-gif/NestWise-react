@@ -1,26 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
+import { AMENITY_OPTIONS, PROPERTY_TYPES } from "../../store/sharedProperties";
 import { PROPERTY_STATUSES, getPropertyImages } from "./sellerHelpers";
 import "./PublishProperty.css";
-
-const PROPERTY_TYPE_OPTIONS = ["Apartment", "House", "Villa", "PG", "Studio"];
-
-const AMENITY_CHOICES = [
-  "Gym",
-  "Parking",
-  "Security",
-  "Lift",
-  "Wi-Fi",
-  "AC",
-  "Power Backup",
-  "Balcony",
-];
 
 const INITIAL_FORM = {
   title: "",
   type: "",
-  listingType: "rent", // "rent" | "sale"
+  listingType: "rent",
   rent: "",
   salePrice: "",
   securityDeposit: "",
@@ -40,8 +28,10 @@ const INITIAL_FORM = {
   status: "Published",
 };
 
-function buildInitialState(editData) {
-  if (!editData) return INITIAL_FORM;
+function createInitialFormState(editData) {
+  if (!editData) {
+    return INITIAL_FORM;
+  }
   const existingImages = getPropertyImages(editData);
   return {
     ...INITIAL_FORM,
@@ -53,6 +43,15 @@ function buildInitialState(editData) {
   };
 }
 
+// Read a single uploaded File as a base64 Data URL
+function readFileAsDataURL(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
 function PublishProperty({ editData = null, onEditDone = null }) {
   const navigate = useNavigate();
   const { addProperty, updateProperty } = useSeller();
@@ -60,41 +59,41 @@ function PublishProperty({ editData = null, onEditDone = null }) {
   const isEdit = Boolean(editData);
 
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState(() => buildInitialState(editData));
+  const [formData, setFormData] = useState(() => createInitialFormState(editData));
   const [errors, setErrors] = useState({});
 
   const isRent = formData.listingType === "rent";
   const imagesList = Array.isArray(formData.images) ? formData.images : [];
 
-  function handleChange(e) {
-    const { name, value } = e.target;
+  function handleChange(event) {
+    const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
   }
 
-  function handleListingTypeChange(type) {
-    setFormData((prev) => ({ ...prev, listingType: type }));
+  function handleListingTypeChange(listingType) {
+    setFormData((prev) => ({ ...prev, listingType }));
     setErrors((prev) => ({ ...prev, rent: "", salePrice: "" }));
   }
 
-  function toggleAmenity(amenity) {
-    setFormData((prev) => {
-      const current = Array.isArray(prev.amenities) ? prev.amenities : [];
-      const exists = current.includes(amenity);
-      return {
-        ...prev,
-        amenities: exists
-          ? current.filter((item) => item !== amenity)
-          : [...current, amenity],
-      };
-    });
+  function handleToggleAmenity(amenity) {
+    const current = Array.isArray(formData.amenities) ? formData.amenities : [];
+    let updated;
+    if (current.includes(amenity)) {
+      updated = current.filter((item) => item !== amenity);
+    } else {
+      updated = [...current, amenity];
+    }
+    setFormData((prev) => ({ ...prev, amenities: updated }));
   }
 
-  function handleImageChange(e) {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
+  async function handleImageChange(event) {
+    const files = Array.from(event.target.files || []);
+    if (files.length === 0) {
+      return;
+    }
 
     const validFiles = files.filter((file) => file.type.startsWith("image/"));
     if (validFiles.length === 0) {
@@ -105,29 +104,24 @@ function PublishProperty({ editData = null, onEditDone = null }) {
       return;
     }
 
-    Promise.all(
-      validFiles.slice(0, 6).map(
-        (file) =>
-          new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result);
-            reader.readAsDataURL(file);
-          })
-      )
-    ).then((results) => {
-      const cleanResults = results.filter(Boolean);
-      setFormData((prev) => {
-        const merged = [...(prev.images || []), ...cleanResults].slice(0, 6);
-        return {
-          ...prev,
-          images: merged,
-          image: merged[0] || "",
-        };
-      });
-      setErrors((prev) => ({ ...prev, image: "" }));
-    });
+    const uploadedUrls = [];
+    for (const file of validFiles.slice(0, 6)) {
+      const dataUrl = await readFileAsDataURL(file);
+      if (dataUrl) {
+        uploadedUrls.push(dataUrl);
+      }
+    }
 
-    e.target.value = "";
+    setFormData((prev) => {
+      const merged = [...(prev.images || []), ...uploadedUrls].slice(0, 6);
+      return {
+        ...prev,
+        images: merged,
+        image: merged[0] || "",
+      };
+    });
+    setErrors((prev) => ({ ...prev, image: "" }));
+    event.target.value = "";
   }
 
   function handleRemoveImage(indexToRemove) {
@@ -146,6 +140,7 @@ function PublishProperty({ editData = null, onEditDone = null }) {
   function validateStep1() {
     const newErrors = {};
     const title = formData.title.trim();
+
     if (!title) {
       newErrors.title = "Property title is required.";
     } else if (title.length < 3) {
@@ -181,9 +176,12 @@ function PublishProperty({ editData = null, onEditDone = null }) {
 
   function validateStep2() {
     const newErrors = {};
-    if (!formData.city.trim()) newErrors.city = "City is required.";
-    if (!formData.location.trim())
+    if (!formData.city.trim()) {
+      newErrors.city = "City is required.";
+    }
+    if (!formData.location.trim()) {
       newErrors.location = "Area / Locality is required.";
+    }
     return newErrors;
   }
 
@@ -211,15 +209,15 @@ function PublishProperty({ editData = null, onEditDone = null }) {
       return;
     }
     setErrors({});
-    setStep((s) => s + 1);
+    setStep((prev) => prev + 1);
   }
 
   function handleBack() {
     setErrors({});
-    setStep((s) => s - 1);
+    setStep((prev) => prev - 1);
   }
 
-  function buildPayload(forcedStatus) {
+  function buildPropertyPayload(forcedStatus) {
     const finalImages = Array.isArray(formData.images) ? formData.images : [];
     return {
       ...formData,
@@ -243,7 +241,7 @@ function PublishProperty({ editData = null, onEditDone = null }) {
       return;
     }
 
-    const payload = buildPayload("Draft");
+    const payload = buildPropertyPayload("Draft");
     if (isEdit) {
       updateProperty(editData.id, payload);
       if (onEditDone) {
@@ -270,12 +268,12 @@ function PublishProperty({ editData = null, onEditDone = null }) {
       return;
     }
 
-    const targetStatus =
-      formData.status === "Pending" || formData.status === "Draft"
-        ? formData.status
-        : "Published";
-    const payload = buildPayload(targetStatus);
+    let targetStatus = "Published";
+    if (formData.status === "Pending" || formData.status === "Draft") {
+      targetStatus = formData.status;
+    }
 
+    const payload = buildPropertyPayload(targetStatus);
     if (isEdit) {
       updateProperty(editData.id, payload);
       if (onEditDone) {
@@ -294,6 +292,12 @@ function PublishProperty({ editData = null, onEditDone = null }) {
     } else {
       navigate("/seller/dashboard");
     }
+  }
+
+  function getStepCircleClass(stepNum) {
+    if (step === stepNum) return "step-circle step-active";
+    if (step > stepNum) return "step-circle step-done";
+    return "step-circle";
   }
 
   const steps = [
@@ -319,30 +323,26 @@ function PublishProperty({ editData = null, onEditDone = null }) {
           <div key={s.num} className="step-progress-item">
             <button
               type="button"
-              className={`step-circle ${
-                step === s.num
-                  ? "step-active"
-                  : step > s.num
-                  ? "step-done"
-                  : ""
-              }`}
+              className={getStepCircleClass(s.num)}
               onClick={() => {
-                if (s.num < step || isEdit) setStep(s.num);
+                if (s.num < step || isEdit) {
+                  setStep(s.num);
+                }
               }}
               aria-current={step === s.num ? "step" : undefined}
             >
               {step > s.num ? "✓" : s.num}
             </button>
             <span
-              className={`step-label ${
-                step === s.num ? "step-label-active" : ""
-              }`}
+              className={
+                step === s.num ? "step-label step-label-active" : "step-label"
+              }
             >
               {s.label}
             </span>
             {idx < steps.length - 1 && (
               <div
-                className={`step-line ${step > s.num ? "step-line-done" : ""}`}
+                className={step > s.num ? "step-line step-line-done" : "step-line"}
               />
             )}
           </div>
@@ -380,37 +380,36 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 className={errors.type ? "input-error" : ""}
               >
                 <option value="">Select Type</option>
-                {PROPERTY_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
+                {PROPERTY_TYPES.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
                   </option>
                 ))}
               </select>
               {errors.type && <span className="field-error">{errors.type}</span>}
             </div>
 
-            {/* Listing Type Toggle */}
             <div className="form-group">
               <label>Listing Type *</label>
               <div className="listing-type-toggle">
                 <button
                   type="button"
-                  className={`listing-type-btn${
+                  className={
                     formData.listingType === "rent"
-                      ? " listing-type-active"
-                      : ""
-                  }`}
+                      ? "listing-type-btn listing-type-active"
+                      : "listing-type-btn"
+                  }
                   onClick={() => handleListingTypeChange("rent")}
                 >
                   🏠 For Rent
                 </button>
                 <button
                   type="button"
-                  className={`listing-type-btn${
+                  className={
                     formData.listingType === "sale"
-                      ? " listing-type-active listing-type-sale"
-                      : ""
-                  }`}
+                      ? "listing-type-btn listing-type-active listing-type-sale"
+                      : "listing-type-btn"
+                  }
                   onClick={() => handleListingTypeChange("sale")}
                 >
                   🏷️ For Sale
@@ -418,7 +417,6 @@ function PublishProperty({ editData = null, onEditDone = null }) {
               </div>
             </div>
 
-            {/* Conditional Price Field */}
             {isRent ? (
               <div className="form-group">
                 <label htmlFor="pp-rent">Monthly Rent (₹) *</label>
@@ -500,15 +498,16 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 {imagesList.length > 0 && (
                   <div className="uploaded-gallery-grid">
                     {imagesList.map((src, idx) => (
-                      <div className="uploaded-thumb-card" key={`${src.slice(0, 20)}-${idx}`}>
+                      <div
+                        className="uploaded-thumb-card"
+                        key={`${src.slice(0, 20)}-${idx}`}
+                      >
                         <img
                           src={src}
                           alt={`Property upload ${idx + 1}`}
                           className="uploaded-thumb-img"
                         />
-                        {idx === 0 && (
-                          <span className="cover-badge">Cover</span>
-                        )}
+                        {idx === 0 && <span className="cover-badge">Cover</span>}
                         <button
                           type="button"
                           className="remove-image-btn"
@@ -712,16 +711,18 @@ function PublishProperty({ editData = null, onEditDone = null }) {
             <div className="form-group full">
               <label>Amenities</label>
               <div className="amenities-picker">
-                {AMENITY_CHOICES.map((amenity) => {
+                {AMENITY_OPTIONS.map((amenity) => {
                   const selected = (formData.amenities || []).includes(amenity);
                   return (
                     <button
                       type="button"
                       key={amenity}
-                      className={`amenity-toggle-btn${
-                        selected ? " is-selected" : ""
-                      }`}
-                      onClick={() => toggleAmenity(amenity)}
+                      className={
+                        selected
+                          ? "amenity-toggle-btn is-selected"
+                          : "amenity-toggle-btn"
+                      }
+                      onClick={() => handleToggleAmenity(amenity)}
                       aria-pressed={selected}
                     >
                       {selected ? "✓ " : "+ "}

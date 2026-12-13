@@ -1,24 +1,18 @@
 /* ==========================================================
    SELLER PAGE LAYOUT & SIDEBAR
-   NestWise Warm Real-Estate Design System:
-   - Primary background: Warm cream (#FAF6F0)
-   - Secondary background: Beige (#F1E7DA)
-   - Primary accent: Terracotta (#B85C38)
-   - Sidebar: Deep warm brown (#35251D -> #2A1D17)
-   - Text: Dark brown (#4A3428 / #2F2925)
+   Unified NestWise Theme:
+   - Sidebar: Deep Forest Green (#263F35 -> #394A3C)
+   - Active nav: Terracotta (#B96B50)
+   - Main background: Warm Ivory (#F4EFE6)
 ========================================================== */
 
 .seller-page {
   min-height: 100vh;
   display: flex;
-  background: #FAF6F0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #2F2925;
+  background: var(--nw-bg-ivory);
+  font-family: var(--nw-font-body);
+  color: var(--nw-text);
 }
-
-/* ===========================
-   MOBILE TOP BAR (HIDDEN DESKTOP)
-=========================== */
 
 .seller-mobile-bar {
   display: none;
@@ -27,10 +21,6 @@
 .seller-sidebar-backdrop {
   display: none;
 }
-
-/* ===========================
-   SIDEBAR
-=========================== */
 
 .seller-sidebar {
   position: fixed;
@@ -42,20 +32,16 @@
   flex-direction: column;
   padding: 24px 16px 20px;
   box-sizing: border-box;
-  background: linear-gradient(180deg, #3A281F 0%, #2B1D16 100%);
-  color: #FFFDFC;
-  box-shadow: 4px 0 24px rgba(47, 41, 37, 0.14);
-  border-right: 1px solid rgba(228, 216, 204, 0.14);
+  background: linear-gradient(180deg, var(--nw-forest) 0%, var(--nw-olive) 100%);
+  color: var(--nw-bg-ivory);
+  box-shadow: 4px 0 24px rgba(38, 63, 53, 0.16);
+  border-right: 1px solid rgba(244, 239, 230, 0.12);
   z-index: 120;
 }
 
-/* ===========================
-   LOGO & BRANDING
-=========================== */
-
 .seller-logo {
   padding: 4px 10px 20px;
-  border-bottom: 1px solid rgba(255, 253, 252, 0.12);
+  border-bottom: 1px solid rgba(244, 239, 230, 0.14);
 }
 
 .seller-logo-row {
@@ -68,32 +54,30 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #B85C38;
-  color: #FFFDFC;
+  background: var(--nw-terracotta);
+  color: var(--nw-bg-ivory);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 20px;
   font-weight: 800;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(184, 92, 56, 0.35);
 }
 
 .seller-logo h1 {
   margin: 0;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 22px;
   font-weight: 800;
-  letter-spacing: -0.4px;
-  color: #FFFDFC;
+  color: var(--nw-bg-ivory);
   line-height: 1.1;
 }
 
 .seller-logo p {
   margin: 3px 0 0;
   font-size: 11px;
-  color: #E8D4C4;
+  color: var(--nw-gold);
   text-transform: uppercase;
   letter-spacing: 1.3px;
   font-weight: 600;
@@ -103,14 +87,14 @@
   margin-top: 14px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(255, 253, 252, 0.08);
-  border: 1px solid rgba(255, 253, 252, 0.12);
+  background: rgba(244, 239, 230, 0.1);
+  border: 1px solid rgba(244, 239, 230, 0.16);
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
   font-weight: 500;
-  color: #FAF6F0;
+  color: var(--nw-bg-ivory);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -120,13 +104,9 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #87A87D;
+  background: var(--nw-sage);
   flex-shrink: 0;
 }
-
-/* ===========================
-   NAVIGATION (EXACTLY 6 OPTIONS)
-=========================== */
 
 .seller-nav {
   display: flex;
@@ -145,7 +125,7 @@
   border-radius: 10px;
   border: none;
   background: transparent;
-  color: rgba(250, 246, 240, 0.78);
+  color: rgba(244, 239, 230, 0.8);
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
@@ -170,39 +150,31 @@
 }
 
 .seller-nav-link:hover {
-  background: rgba(250, 246, 240, 0.1);
-  color: #FFFDFC;
+  background: rgba(244, 239, 230, 0.12);
+  color: var(--nw-bg-ivory);
   transform: translateX(2px);
 }
 
 .seller-nav-link.active {
-  background: #B85C38;
-  color: #FFFDFC;
+  background: var(--nw-terracotta);
+  color: var(--nw-bg-ivory);
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(184, 92, 56, 0.38);
+  box-shadow: 0 4px 14px rgba(185, 107, 80, 0.36);
 }
-
-/* ===========================
-   LOGOUT (6TH OPTION)
-=========================== */
 
 .seller-sidebar-bottom {
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 253, 252, 0.12);
+  border-top: 1px solid rgba(244, 239, 230, 0.14);
 }
 
 .seller-logout-btn {
-  color: #F6C5B8;
+  color: #F4CBBF;
 }
 
 .seller-logout-btn:hover {
-  background: rgba(192, 57, 43, 0.22);
-  color: #FFFDFC;
+  background: rgba(185, 107, 80, 0.28);
+  color: var(--nw-bg-ivory);
 }
-
-/* ===========================
-   MAIN CONTENT AREA
-=========================== */
 
 .seller-content {
   width: calc(100% - 260px);
@@ -210,17 +182,13 @@
   margin-left: 260px;
   padding: 36px 40px;
   box-sizing: border-box;
-  background: #FAF6F0;
+  background: var(--nw-bg-ivory);
 }
 
 .seller-content-inner {
   max-width: 1180px;
   margin: 0 auto;
 }
-
-/* ===========================
-   RESPONSIVE
-=========================== */
 
 @media (max-width: 960px) {
   .seller-sidebar {
@@ -247,10 +215,9 @@
     align-items: center;
     justify-content: space-between;
     padding: 12px 16px;
-    background: #35251D;
-    color: #FFFDFC;
-    border-bottom: 1px solid rgba(228, 216, 204, 0.16);
-    box-shadow: 0 4px 14px rgba(47, 41, 37, 0.14);
+    background: var(--nw-forest);
+    color: var(--nw-bg-ivory);
+    border-bottom: 1px solid rgba(244, 239, 230, 0.16);
   }
 
   .seller-mobile-brand {
@@ -261,7 +228,7 @@
 
   .seller-mobile-brand strong {
     display: block;
-    font-family: 'Fraunces', Georgia, serif;
+    font-family: var(--nw-font-heading);
     font-size: 18px;
     line-height: 1.1;
   }
@@ -271,16 +238,16 @@
     font-size: 10.5px;
     text-transform: uppercase;
     letter-spacing: 1px;
-    color: #E8D4C4;
+    color: var(--nw-gold);
   }
 
   .seller-menu-toggle {
     width: 38px;
     height: 38px;
     border-radius: 8px;
-    border: 1px solid rgba(255, 253, 252, 0.2);
-    background: rgba(255, 253, 252, 0.08);
-    color: #FFFDFC;
+    border: 1px solid rgba(244, 239, 230, 0.24);
+    background: rgba(244, 239, 230, 0.1);
+    color: var(--nw-bg-ivory);
     font-size: 18px;
     cursor: pointer;
     display: flex;
@@ -292,7 +259,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(47, 41, 37, 0.45);
+    background: rgba(48, 45, 40, 0.45);
     z-index: 115;
   }
 

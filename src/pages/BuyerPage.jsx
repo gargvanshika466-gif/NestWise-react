@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -61,10 +61,13 @@ function BuyerPage() {
     if (status === "idle") dispatch(fetchProperties());
   }, [status, dispatch]);
 
-  const cities = useMemo(
-    () => [...new Set(items.map((property) => property.location))],
-    [items]
-  );
+  // Build a unique list of cities from all available properties
+  const cities = [];
+  for (const property of items) {
+    if (property.location && !cities.includes(property.location)) {
+      cities.push(property.location);
+    }
+  }
 
   const failedFieldCount = Object.keys(errors).length;
 

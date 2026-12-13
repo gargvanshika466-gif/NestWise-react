@@ -1,14 +1,13 @@
 /* ==========================================================
    NESTWISE PROPERTY STATUS (Seller)
-   Warm Real-Estate Design System
+   Unified Warm Ivory, Soft Sand & Deep Forest Green System
 ========================================================== */
 
 .property-status-page {
   width: 100%;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--nw-font-body);
 }
 
-/* Header */
 .status-header {
   display: flex;
   align-items: flex-end;
@@ -20,41 +19,33 @@
 
 .status-header h1 {
   margin: 0 0 6px;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 32px;
   font-weight: 700;
-  color: #4A3428;
-  letter-spacing: -0.5px;
+  color: var(--nw-text);
 }
 
 .status-header p {
   margin: 0;
-  color: #756A63;
+  color: var(--nw-text-muted);
   font-size: 14.5px;
 }
 
 .status-publish-cta {
   border: none;
   padding: 11px 20px;
-  border-radius: 9px;
-  background: #B85C38;
-  color: #FFFDFC;
+  border-radius: var(--nw-radius-sm);
+  background: var(--nw-forest);
+  color: var(--nw-bg-ivory);
   font-size: 13.5px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 3px 10px rgba(184, 92, 56, 0.24);
 }
 
 .status-publish-cta:hover {
-  background: #8F432B;
-  transform: translateY(-1px);
+  background: var(--nw-forest-hover);
 }
-
-/* ===========================
-   SUMMARY CARDS
-=========================== */
 
 .status-summary {
   display: grid;
@@ -64,70 +55,59 @@
 }
 
 .status-summary-card {
-  background: #FFFDFC;
+  background: var(--nw-surface);
   padding: 18px 20px;
   border-radius: 14px;
-  border: 1px solid #E4D8CC;
-  border-top: 4px solid #B85C38;
-  box-shadow: 0 4px 14px rgba(74, 52, 40, 0.05);
+  border: 1px solid var(--nw-border);
+  border-top: 4px solid var(--nw-forest);
+  box-shadow: var(--nw-shadow-sm);
   text-align: left;
   cursor: pointer;
   font-family: inherit;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-.status-summary-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(74, 52, 40, 0.09);
 }
 
 .status-summary-card.is-selected {
-  background: #FAF6F0;
-  border-color: #B85C38;
+  background: var(--nw-bg-sand);
+  border-color: var(--nw-forest);
 }
 
 .status-summary-card.status-s-published {
-  border-top-color: #71856A;
+  border-top-color: var(--nw-sage-dark);
 }
 
 .status-summary-card.status-s-pending {
-  border-top-color: #C77D32;
+  border-top-color: var(--nw-terracotta);
 }
 
 .status-summary-card.status-s-draft {
-  border-top-color: #8A796D;
+  border-top-color: var(--nw-gold);
 }
 
 .status-summary-card h3 {
   margin: 0 0 6px;
-  color: #756A63;
+  color: var(--nw-text-muted);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--nw-font-body);
 }
 
 .status-summary-card p {
   margin: 0;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 32px;
   font-weight: 700;
-  color: #4A3428;
-  letter-spacing: -0.5px;
+  color: var(--nw-text);
 }
 
 .status-s-published p {
-  color: #52634E;
+  color: var(--nw-sage-dark);
 }
 
 .status-s-pending p {
-  color: #B85C38;
+  color: var(--nw-terracotta-dark);
 }
-
-/* ===========================
-   FILTERS
-=========================== */
 
 .status-filters {
   display: flex;
@@ -137,34 +117,22 @@
 }
 
 .filter-button {
-  border: 1px solid #E4D8CC;
-  background: #FFFDFC;
+  border: 1px solid var(--nw-border);
+  background: var(--nw-surface);
   padding: 9px 16px;
-  border-radius: 9px;
+  border-radius: var(--nw-radius-sm);
   cursor: pointer;
-  color: #756A63;
+  color: var(--nw-text-muted);
   font-size: 13px;
   font-weight: 600;
   font-family: inherit;
-  transition: all 0.2s ease;
-}
-
-.filter-button:hover {
-  border-color: #B85C38;
-  color: #4A3428;
-  background: #F1E7DA;
 }
 
 .filter-button.active {
-  background: #B85C38;
-  color: #FFFDFC;
-  border-color: #B85C38;
-  box-shadow: 0 2px 8px rgba(184, 92, 56, 0.24);
+  background: var(--nw-forest);
+  color: var(--nw-bg-ivory);
+  border-color: var(--nw-forest);
 }
-
-/* ===========================
-   PROPERTY LIST
-=========================== */
 
 .status-property-list {
   display: flex;
@@ -176,17 +144,11 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  background: #FFFDFC;
+  background: var(--nw-surface);
   padding: 15px 18px;
   border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(74, 52, 40, 0.05);
-  border: 1px solid #E4D8CC;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.status-property-card:hover {
-  border-color: #B85C38;
-  box-shadow: 0 6px 20px rgba(74, 52, 40, 0.08);
+  box-shadow: var(--nw-shadow-sm);
+  border: 1px solid var(--nw-border);
 }
 
 .status-card-img {
@@ -195,8 +157,8 @@
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
-  background: #F1E7DA;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-bg-sand);
+  border: 1px solid var(--nw-border);
   cursor: pointer;
 }
 
@@ -220,25 +182,25 @@
   margin: 0 0 4px;
   font-size: 15.5px;
   font-weight: 700;
-  color: #4A3428;
-  font-family: 'Inter', sans-serif;
+  color: var(--nw-text);
+  font-family: var(--nw-font-body);
   text-align: left;
   cursor: pointer;
 }
 
 .status-card-title:hover {
-  color: #B85C38;
+  color: var(--nw-forest);
   text-decoration: underline;
 }
 
 .status-property-card p {
   margin: 2px 0;
-  color: #756A63;
+  color: var(--nw-text-muted);
   font-size: 13px;
 }
 
 .status-card-price {
-  color: #B85C38 !important;
+  color: var(--nw-forest) !important;
   font-weight: 700;
 }
 
@@ -249,7 +211,6 @@
   flex-shrink: 0;
 }
 
-/* Status Labels */
 .status-label {
   padding: 4px 12px;
   border-radius: 999px;
@@ -257,86 +218,68 @@
   font-weight: 700;
   text-transform: uppercase;
   white-space: nowrap;
-  letter-spacing: 0.4px;
 }
 
 .status-label.published {
-  background: #EEF3EC;
-  color: #52634E;
-  border: 1px solid #D6E0D3;
+  background: var(--nw-sage-soft);
+  color: var(--nw-sage-dark);
+  border: 1px solid var(--nw-sage);
 }
 
 .status-label.pending {
-  background: #FAF0EB;
-  color: #8F432B;
-  border: 1px solid #F0D5C9;
+  background: var(--nw-terracotta-soft);
+  color: var(--nw-terracotta-dark);
+  border: 1px solid var(--nw-terracotta);
 }
 
 .status-label.draft {
-  background: #F1E7DA;
-  color: #5E4E45;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-gold-soft);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-gold);
 }
 
 .status-inline-select {
   padding: 7px 10px;
   border-radius: 8px;
-  border: 1px solid #E4D8CC;
-  background: #FAF6F0;
-  color: #4A3428;
+  border: 1px solid var(--nw-border);
+  background: var(--nw-bg-ivory);
+  color: var(--nw-text);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  outline: none;
-}
-
-.status-inline-select:focus {
-  border-color: #B85C38;
 }
 
 .status-view-btn {
   padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid #E4D8CC;
-  background: #F1E7DA;
-  color: #4A3428;
+  border: 1px solid var(--nw-border-strong);
+  background: var(--nw-bg-sand);
+  color: var(--nw-text);
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.status-view-btn:hover {
-  background: #E8D4C4;
-}
-
-/* Empty */
 .no-status-properties {
-  background: #FFFDFC;
+  background: var(--nw-surface);
   padding: 50px 24px;
   text-align: center;
-  border-radius: 16px;
-  border: 1px solid #E4D8CC;
-  box-shadow: 0 4px 14px rgba(74, 52, 40, 0.05);
+  border-radius: var(--nw-radius-lg);
+  border: 1px solid var(--nw-border);
 }
 
 .no-status-properties h2 {
   margin: 0 0 8px;
-  font-family: 'Fraunces', Georgia, serif;
-  color: #4A3428;
-  font-size: 22px;
+  font-family: var(--nw-font-heading);
+  color: var(--nw-text);
 }
 
 .no-status-properties p {
   margin: 0;
-  color: #756A63;
-  font-size: 14.5px;
+  color: var(--nw-text-muted);
 }
-
-/* ===========================
-   RESPONSIVE
-=========================== */
 
 @media (max-width: 950px) {
   .status-summary {
@@ -349,17 +292,8 @@
     flex-direction: column;
     align-items: flex-start;
   }
-
   .status-card-right {
     width: 100%;
-    justify-content: flex-start;
     flex-wrap: wrap;
-  }
-}
-
-@media (max-width: 520px) {
-  .status-summary {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
   }
 }

@@ -1,12 +1,12 @@
 /* ==========================================================
    NESTWISE PROPERTY VIEW (Seller)
-   Warm Real-Estate Design System
+   Unified Warm Ivory, Soft Sand & Deep Forest Green System
 ========================================================== */
 
 .property-view {
   width: 100%;
   max-width: 920px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--nw-font-body);
 }
 
 .pv-top-bar {
@@ -21,17 +21,15 @@
 .pv-back-btn {
   background: none;
   border: none;
-  color: #B85C38;
+  color: var(--nw-forest);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
   padding: 0;
-  transition: color 0.2s ease;
 }
 
 .pv-back-btn:hover {
-  color: #8F432B;
   text-decoration: underline;
 }
 
@@ -39,10 +37,6 @@
   display: flex;
   gap: 10px;
 }
-
-/* ===========================
-   HERO IMAGE & GALLERY
-=========================== */
 
 .pv-gallery-wrap {
   margin-bottom: 22px;
@@ -52,11 +46,11 @@
   position: relative;
   width: 100%;
   height: 380px;
-  border-radius: 16px;
+  border-radius: var(--nw-radius-lg);
   overflow: hidden;
-  background: #F1E7DA;
-  box-shadow: 0 4px 18px rgba(74, 52, 40, 0.08);
-  border: 1px solid #E4D8CC;
+  background: var(--nw-bg-sand);
+  box-shadow: var(--nw-shadow-md);
+  border: 1px solid var(--nw-border);
 }
 
 .pv-hero img {
@@ -79,25 +73,24 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  box-shadow: 0 2px 8px rgba(47, 41, 37, 0.14);
 }
 
 .pv-status-badge.published {
-  background: #EEF3EC;
-  color: #52634E;
-  border: 1px solid #D6E0D3;
+  background: var(--nw-sage-soft);
+  color: var(--nw-sage-dark);
+  border: 1px solid var(--nw-sage);
 }
 
 .pv-status-badge.pending {
-  background: #FAF0EB;
-  color: #8F432B;
-  border: 1px solid #F0D5C9;
+  background: var(--nw-terracotta-soft);
+  color: var(--nw-terracotta-dark);
+  border: 1px solid var(--nw-terracotta);
 }
 
 .pv-status-badge.draft {
-  background: #F1E7DA;
-  color: #4A3428;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-gold-soft);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-gold);
 }
 
 .pv-thumbs {
@@ -114,20 +107,14 @@
   padding: 0;
   border-radius: 10px;
   overflow: hidden;
-  border: 2px solid #E4D8CC;
-  background: #F1E7DA;
+  border: 2px solid var(--nw-border);
+  background: var(--nw-bg-sand);
   cursor: pointer;
   flex-shrink: 0;
-  transition: border-color 0.2s ease, transform 0.2s ease;
-}
-
-.pv-thumb-btn:hover {
-  border-color: #B85C38;
 }
 
 .pv-thumb-btn.is-active {
-  border-color: #B85C38;
-  box-shadow: 0 0 0 2px rgba(184, 92, 56, 0.22);
+  border-color: var(--nw-terracotta);
 }
 
 .pv-thumb-btn img {
@@ -137,16 +124,12 @@
   display: block;
 }
 
-/* ===========================
-   CONTENT CARD
-=========================== */
-
 .pv-content {
-  background: #FFFDFC;
-  border-radius: 16px;
+  background: var(--nw-surface);
+  border-radius: var(--nw-radius-lg);
   padding: 30px 32px;
-  border: 1px solid #E4D8CC;
-  box-shadow: 0 4px 18px rgba(74, 52, 40, 0.05);
+  border: 1px solid var(--nw-border);
+  box-shadow: var(--nw-shadow-sm);
 }
 
 .pv-top {
@@ -175,22 +158,22 @@
 }
 
 .pv-listing-type-badge.pv-badge-rent {
-  background: #FAF0EB;
-  color: #8F432B;
-  border: 1px solid #F0D5C9;
+  background: var(--nw-terracotta-soft);
+  color: var(--nw-terracotta-dark);
+  border: 1px solid var(--nw-terracotta);
 }
 
 .pv-listing-type-badge.pv-badge-sale {
-  background: #EEF3EC;
-  color: #52634E;
-  border: 1px solid #D6E0D3;
+  background: var(--nw-sage-soft);
+  color: var(--nw-sage-dark);
+  border: 1px solid var(--nw-sage);
 }
 
 .pv-type-badge {
   display: inline-block;
-  background: #F1E7DA;
-  color: #4A3428;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-bg-sand);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border);
   padding: 4px 11px;
   border-radius: 6px;
   font-size: 12px;
@@ -199,62 +182,58 @@
 
 .pv-updated-tag {
   font-size: 12px;
-  color: #756A63;
+  color: var(--nw-text-muted);
 }
 
 .pv-title {
   margin: 0 0 8px;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 28px;
   font-weight: 700;
-  color: #4A3428;
-  line-height: 1.25;
+  color: var(--nw-text);
 }
 
 .pv-location {
-  color: #756A63;
+  color: var(--nw-text-muted);
   font-size: 14.5px;
   margin: 0;
 }
 
 .pv-rent {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 26px;
   font-weight: 700;
-  color: #B85C38;
+  color: var(--nw-forest);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .pv-rent span {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--nw-font-body);
   font-size: 13.5px;
   font-weight: 500;
-  color: #756A63;
+  color: var(--nw-text-muted);
 }
 
-/* Sections */
 .pv-section {
-  border-top: 1px solid #EFE5D8;
+  border-top: 1px solid var(--nw-border);
   padding-top: 22px;
   margin-top: 22px;
 }
 
 .pv-section h3 {
   margin: 0 0 14px;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 18px;
-  color: #4A3428;
-  font-weight: 700;
+  color: var(--nw-text);
 }
 
 .pv-empty-note {
   margin: 0;
   font-size: 13.5px;
-  color: #756A63;
+  color: var(--nw-text-muted);
 }
 
-/* Specifications Grid */
 .pv-details-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
@@ -262,8 +241,8 @@
 }
 
 .pv-detail-card {
-  background: #FAF6F0;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-bg-ivory);
+  border: 1px solid var(--nw-border);
   border-radius: 12px;
   padding: 14px 12px;
   text-align: center;
@@ -277,18 +256,16 @@
 .pv-detail-value {
   font-size: 15px;
   font-weight: 700;
-  color: #4A3428;
-  line-height: 1.25;
+  color: var(--nw-text);
 }
 
 .pv-detail-label {
   font-size: 11.5px;
-  color: #756A63;
+  color: var(--nw-text-muted);
   margin-top: 4px;
   font-weight: 500;
 }
 
-/* Amenities */
 .pv-amenities-list {
   display: flex;
   flex-wrap: wrap;
@@ -298,9 +275,9 @@
 .pv-amenity-chip {
   padding: 7px 13px;
   border-radius: 999px;
-  background: #EEF3EC;
-  color: #52634E;
-  border: 1px solid #D6E0D3;
+  background: var(--nw-sage-soft);
+  color: var(--nw-sage-dark);
+  border: 1px solid var(--nw-sage);
   font-size: 13px;
   font-weight: 600;
 }
@@ -308,26 +285,24 @@
 .pv-info-row {
   display: flex;
   gap: 10px;
-  align-items: flex-start;
-  color: #4A3428;
+  color: var(--nw-text);
   font-size: 14.5px;
   margin: 8px 0;
 }
 
 .pv-description {
-  color: #2F2925;
+  color: var(--nw-text);
   font-size: 14.5px;
   line-height: 1.7;
   margin: 0;
   white-space: pre-line;
 }
 
-/* Actions */
 .pv-actions {
   display: flex;
   gap: 12px;
   margin-top: 26px;
-  border-top: 1px solid #EFE5D8;
+  border-top: 1px solid var(--nw-border);
   padding-top: 22px;
   flex-wrap: wrap;
 }
@@ -336,56 +311,47 @@
 .pv-btn-delete,
 .pv-btn-back {
   padding: 11px 20px;
-  border-radius: 9px;
+  border-radius: var(--nw-radius-sm);
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.2s ease;
 }
 
 .pv-btn-edit {
   border: none;
-  background: #B85C38;
-  color: #FFFDFC;
-  box-shadow: 0 2px 8px rgba(184, 92, 56, 0.24);
+  background: var(--nw-forest);
+  color: var(--nw-bg-ivory);
 }
 
 .pv-btn-edit:hover {
-  background: #8F432B;
+  background: var(--nw-forest-hover);
 }
 
 .pv-btn-delete {
-  background: #FDF2F2;
-  color: #C0392B;
-  border: 1px solid #F5C6CB;
+  background: var(--nw-danger-soft);
+  color: var(--nw-danger);
+  border: 1px solid var(--nw-danger);
 }
 
 .pv-btn-delete:hover {
-  background: #C0392B;
-  color: #FFFDFC;
-  border-color: #C0392B;
+  background: var(--nw-danger);
+  color: var(--nw-bg-ivory);
 }
 
 .pv-btn-back {
-  background: #F1E7DA;
-  color: #4A3428;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-bg-sand);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
   margin-left: auto;
 }
 
-.pv-btn-back:hover {
-  background: #E8D4C4;
-}
-
-/* Not Found */
 .pv-not-found {
   text-align: center;
   padding: 70px 28px;
-  background: #FFFDFC;
-  border-radius: 16px;
-  border: 1px solid #E4D8CC;
-  box-shadow: 0 4px 16px rgba(74, 52, 40, 0.05);
+  background: var(--nw-surface);
+  border-radius: var(--nw-radius-lg);
+  border: 1px solid var(--nw-border);
 }
 
 .pv-not-found-icon {
@@ -395,53 +361,44 @@
 
 .pv-not-found h2 {
   margin: 0 0 8px;
-  font-family: 'Fraunces', Georgia, serif;
-  color: #4A3428;
+  font-family: var(--nw-font-heading);
+  color: var(--nw-text);
 }
 
 .pv-not-found p {
   margin: 0 0 22px;
-  color: #756A63;
+  color: var(--nw-text-muted);
 }
 
 .pv-not-found button {
   padding: 11px 22px;
   border: none;
-  border-radius: 9px;
-  background: #B85C38;
-  color: #FFFDFC;
+  border-radius: var(--nw-radius-sm);
+  background: var(--nw-forest);
+  color: var(--nw-bg-ivory);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   font-family: inherit;
 }
 
-/* ===========================
-   RESPONSIVE
-=========================== */
-
 @media (max-width: 680px) {
   .pv-hero {
     height: 230px;
   }
-
   .pv-top {
     flex-direction: column;
     gap: 10px;
   }
-
   .pv-content {
     padding: 20px;
   }
-
   .pv-details-grid {
     grid-template-columns: repeat(2, 1fr);
   }
-
   .pv-actions {
     flex-direction: column;
   }
-
   .pv-btn-back {
     margin-left: 0;
   }

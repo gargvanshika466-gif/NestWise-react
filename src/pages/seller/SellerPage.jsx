@@ -68,10 +68,16 @@ const NAV_ITEMS = [
 function SellerPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { sellerLoggedIn, sellerLogout, seller } = useSeller();
+  const { sellerLoggedIn, justLoggedOut, sellerLogout, seller } = useSeller();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (!sellerLoggedIn) {
+    // If logout was just triggered, redirect to "/" instead of "/login"
+    // so React Router transitions never bounce to the Login screen.
+    if (justLoggedOut) {
+      return <Navigate to="/" replace />;
+    }
+
     return (
       <Navigate
         to="/login"
@@ -84,7 +90,8 @@ function SellerPage() {
   function handleLogout() {
     setMobileMenuOpen(false);
     sellerLogout();
-    navigate("/login", { replace: true });
+    // Redirect straight to the main Home Page and replace history
+    navigate("/", { replace: true });
   }
 
   return (

@@ -93,7 +93,7 @@ export const validators = {
 };
 
 // Returns { minBudget?, maxBudget? } - an empty object means the budget is valid
-export function validateBudget(min, max) {
+export function validateBudget(min, max, maxLimit = MAX_BUDGET_LIMIT) {
   const errors = {};
 
   if (min !== "" && (Number.isNaN(Number(min)) || Number(min) < 0)) {
@@ -102,8 +102,8 @@ export function validateBudget(min, max) {
 
   if (max !== "" && (Number.isNaN(Number(max)) || Number(max) <= 0)) {
     errors.maxBudget = "Maximum budget must be greater than zero.";
-  } else if (max !== "" && Number(max) > MAX_BUDGET_LIMIT) {
-    errors.maxBudget = `Maximum budget cannot exceed ₹${MAX_BUDGET_LIMIT.toLocaleString("en-IN")}.`;
+  } else if (max !== "" && maxLimit && Number(max) > maxLimit) {
+    errors.maxBudget = `Maximum budget cannot exceed ₹${maxLimit.toLocaleString("en-IN")}.`;
   }
 
   if (

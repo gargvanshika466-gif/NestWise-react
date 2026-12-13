@@ -1,31 +1,16 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-
 import "../pages/results.css";
-
-import { selectFavoriteIds } from "../store/buyerStore";
-
-/* =========================================================
-   BUYER LAYOUT  (shared page structure for every buyer page)
-
-   Used as a layout route in App.jsx:
-
-     <Route element={<BuyerLayout />}>
-       <Route path="/buyer" ... />
-       <Route path="/results/:propertyId?" ... />
-     </Route>
-
-   The top bar is written once here; each buyer page renders
-   inside <Outlet />.
-========================================================= */
+import { selectSavedProperties } from "../store/buyerStore";
+import { useBuyer } from "../context/BuyerContext";
 
 function BuyerLayout() {
-
   const location = useLocation();
+  const navigate = useNavigate();
+  const { buyer, buyerLoggedIn, buyerLogout } = useBuyer();
 
-  // A number, so this only re-renders when the count changes
   const savedCount = useSelector(
-    (state) => selectFavoriteIds(state).length
+    (state) => selectSavedProperties(state).length
   );
 
   const onResults = location.pathname.startsWith("/results");
@@ -34,16 +19,21 @@ function BuyerLayout() {
     onResults &&
     new URLSearchParams(location.search).get("saved") === "1";
 
+  const showLogoutButton = buyerLoggedIn || Boolean(buyer && buyer.email);
+
+  function handleLogout() {
+    buyerLogout();
+    navigate("/", { replace: true });
+  }
+
   return (
-
     <div className="nw-page">
-
       <nav className="nw-topbar" aria-label="Buyer navigation">
-
-        <Link to="/" className="nw-logo">NestWise</Link>
+        <Link to="/" className="nw-logo">
+          NestWise
+        </Link>
 
         <div className="nw-topbar-links">
-
           <Link to="/">Home</Link>
 
           <NavLink to="/buyer" end>
@@ -64,16 +54,22 @@ function BuyerLayout() {
             ♥ Saved ({savedCount})
           </Link>
 
-          <Link to="/seller">Sell / Rent Out</Link>
+          <Link to="/seller">Seller Panel</Link>
 
+          {showLogoutButton && (
+            <button
+              type="button"
+              className="nw-topbar-logout"
+              onClick={handleLogout}
+            >
+              Logout
+            </button>
+          )}
         </div>
-
       </nav>
 
       <Outlet />
-
     </div>
-
   );
 }
 

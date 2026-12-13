@@ -1,38 +1,25 @@
 /* =========================================================
    BUYER STORE  (Redux Toolkit)
 
-   GLOBAL STATE ARCHITECTURE
-   -------------------------
-   Context API   -> small, rarely-changing data (buyer profile,
-                    saved search preferences)
-                    [context/BuyerContext.jsx]
-   Redux Toolkit -> data that is fetched asynchronously or shared
-                    by many components:
-                      properties : list fetched from the (mock) API
-                      favorites  : the buyer's saved-homes "cart"
-                      visits     : visit requests sent to owners
-   Local state   -> UI-only details that no other component needs
-                    (is the filter drawer open, did an image fail...)
-
-   Install once:  npm install @reduxjs/toolkit react-redux
+   Holds shared published properties (synchronized with
+   SellerContext + propertiesApi), saved favorites, and
+   buyer visit/enquiry requests.
 ========================================================= */
 
 import {
   configureStore,
   createAsyncThunk,
   createSelector,
-  createSlice
+  createSlice,
 } from "@reduxjs/toolkit";
 
 import { fetchPropertiesApi, requestVisitApi } from "./propertiesApi";
-
+import { getSharedPublishedProperties } from "./sharedProperties";
 
 /* ---------- Async thunks ---------- */
 
-// Each thunk automatically dispatches  pending -> fulfilled | rejected
 export const fetchProperties = createAsyncThunk(
   "properties/fetch",
-
   async (_, { rejectWithValue }) => {
     try {
       return await fetchPropertiesApi();
@@ -40,17 +27,14 @@ export const fetchProperties = createAsyncThunk(
       return rejectWithValue(error.message);
     }
   },
-
   {
-    // Do not start a second request while one is already running
     condition: (_, { getState }) =>
-      getState().properties.status !== "loading"
+      getState().properties.status !== "loading",
   }
 );
 
 export const requestVisit = createAsyncThunk(
   "visits/request",
-
   async (request, { rejectWithValue }) => {
     try {
       return await requestVisitApi(request);
@@ -60,19 +44,25 @@ export const requestVisit = createAsyncThunk(
   }
 );
 
-
-/* ---------- Properties slice (async: loading + error handling) ---------- */
+/* ---------- Properties slice ---------- */
 
 const propertiesSlice = createSlice({
   name: "properties",
 
   initialState: {
-    items: [],
-    status: "idle",   // idle | loading | succeeded | failed
-    error: null
+    items: getSharedPublishedProperties(),
+    status: "idle", // idle | loading | succeeded | failed
+    error: null,
   },
 
-  reducers: {},
+  reducers: {
+    syncSharedProperties(state, action) {
+      state.items = getSharedPublishedProperties(action.payload);
+      if (state.status === "idle") {
+        state.status = "succeeded";
+      }
+    },
+  },
 
   extraReducers: (builder) => {
     builder
@@ -89,11 +79,10 @@ const propertiesSlice = createSlice({
         state.error =
           action.payload || action.error.message || "Something went wrong.";
       });
-  }
+  },
 });
 
-
-/* ---------- Favorites slice (the saved-homes "cart") ---------- */
+/* ---------- Favorites slice ---------- */
 
 function loadFavorites() {
   try {
@@ -112,9 +101,9 @@ const favoritesSlice = createSlice({
   reducers: {
     toggleFavorite(state, action) {
       const id = action.payload;
-
-      if (state.ids.includes(id)) {
-        state.ids = state.ids.filter((item) => item !== id);
+      const key = String(id);
+      if (state.ids.some((item) => String(item) === key)) {
+        state.ids = state.ids.filter((item) => String(item) !== key);
       } else {
         state.ids.push(id);
       }
@@ -122,27 +111,26 @@ const favoritesSlice = createSlice({
 
     clearFavorites(state) {
       state.ids = [];
-    }
-  }
+    },
+  },
 });
 
-
-/* ---------- Visits slice (async form submission) ---------- */
+/* ---------- Visits slice ---------- */
 
 const visitsSlice = createSlice({
   name: "visits",
 
   initialState: {
     requests: [],
-    status: "idle",   // idle | loading | succeeded | failed
-    error: null
+    status: "idle",
+    error: null,
   },
 
   reducers: {
     resetVisitStatus(state) {
       state.status = "idle";
       state.error = null;
-    }
+    },
   },
 
   extraReducers: (builder) => {
@@ -160,15 +148,14 @@ const visitsSlice = createSlice({
         state.error =
           action.payload || action.error.message || "Something went wrong.";
       });
-  }
+  },
 });
-
 
 /* ---------- Actions ---------- */
 
+export const { syncSharedProperties } = propertiesSlice.actions;
 export const { toggleFavorite, clearFavorites } = favoritesSlice.actions;
 export const { resetVisitStatus } = visitsSlice.actions;
-
 
 /* ---------- Store ---------- */
 
@@ -176,48 +163,45 @@ export const store = configureStore({
   reducer: {
     properties: propertiesSlice.reducer,
     favorites: favoritesSlice.reducer,
-    visits: visitsSlice.reducer
-  }
+    visits: visitsSlice.reducer,
+  },
 });
 
-// Keep the saved homes between visits
 let lastSavedIds = store.getState().favorites.ids;
 
 store.subscribe(() => {
   const ids = store.getState().favorites.ids;
-
   if (ids !== lastSavedIds) {
     lastSavedIds = ids;
-
     try {
       localStorage.setItem("buyerFavorites", JSON.stringify(ids));
     } catch {
-      /* storage can be full or blocked - the app still works */
+      /* ignore storage issues */
     }
   }
 });
 
-
-/* ---------- Selectors (derived data) ---------- */
+/* ---------- Selectors ---------- */
 
 export const selectFavoriteIds = (state) => state.favorites.ids;
 export const selectProperties = (state) => state.properties.items;
 
 export const selectSavedProperties = createSelector(
   [selectProperties, selectFavoriteIds],
-  (items, ids) => items.filter((property) => ids.includes(property.id))
+  (items, ids) =>
+    items.filter((property) =>
+      ids.some((favId) => String(favId) === String(property.id))
+    )
 );
 
-// Dashboard numbers for the saved-homes panel
 export const selectSavedSummary = createSelector(
   [selectSavedProperties],
   (saved) => {
-    const total = saved.reduce((sum, property) => sum + property.price, 0);
-
+    const total = saved.reduce((sum, property) => sum + Number(property.price || 0), 0);
     return {
       count: saved.length,
       total,
-      average: saved.length ? Math.round(total / saved.length) : 0
+      average: saved.length ? Math.round(total / saved.length) : 0,
     };
   }
 );

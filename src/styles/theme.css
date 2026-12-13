@@ -1,0 +1,63 @@
+/* ==========================================================
+   NESTWISE MASTER DESIGN TOKENS
+   Centralized color palette, typography, shadows & radii
+   used consistently across Home, Buyer, Auth & Seller pages.
+========================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..800;1,9..144,500..700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  /* Core Backgrounds */
+  --nw-bg-ivory: #F4EFE6;
+  --nw-bg-sand: #E8DDCC;
+  --nw-surface: #FAF7F1;
+  --nw-surface-elevated: #FDFBF7;
+  --nw-surface-muted: #EFE7D8;
+
+  /* Borders */
+  --nw-border: #DDD0BC;
+  --nw-border-strong: #C9B9A2;
+
+  /* Brand Colors */
+  --nw-forest: #263F35;
+  --nw-forest-hover: #1D3129;
+  --nw-olive: #394A3C;
+
+  /* Secondary Accents */
+  --nw-sage: #A6B49A;
+  --nw-sage-dark: #4B5D47;
+  --nw-sage-soft: #E5ECE0;
+
+  --nw-terracotta: #B96B50;
+  --nw-terracotta-dark: #9B533B;
+  --nw-terracotta-soft: #F3E2DB;
+
+  /* Additional Accent */
+  --nw-gold: #C4A46C;
+  --nw-gold-soft: #F3EAD7;
+
+  /* Typography Colors */
+  --nw-text: #302D28;
+  --nw-text-muted: #756B60;
+  --nw-text-on-dark: #F4EFE6;
+
+  /* Semantic Danger */
+  --nw-danger: #A63A32;
+  --nw-danger-soft: #F7E4E2;
+
+  /* Fonts */
+  --nw-font-heading: 'Fraunces', Georgia, serif;
+  --nw-font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Shadows */
+  --nw-shadow-sm: 0 2px 10px rgba(48, 45, 40, 0.06);
+  --nw-shadow-md: 0 8px 24px rgba(48, 45, 40, 0.09);
+  --nw-shadow-lg: 0 18px 42px rgba(38, 63, 53, 0.14);
+
+  /* Radii */
+  --nw-radius-sm: 8px;
+  --nw-radius-md: 12px;
+  --nw-radius-lg: 16px;
+  --nw-radius-xl: 22px;
+  --nw-radius-full: 9999px;
+}

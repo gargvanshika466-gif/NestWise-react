@@ -1,10 +1,10 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   useLocation,
   useNavigate,
   useParams,
-  useSearchParams
+  useSearchParams,
 } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -17,8 +17,10 @@ import {
   initialPreferences,
   paramsToPreferences,
   preferencesToParams,
-  useBuyer
+  useBuyer,
 } from "../context/BuyerContext";
+
+import { useSeller } from "../Content/SellerContext";
 
 import {
   clearFavorites,
@@ -26,266 +28,286 @@ import {
   requestVisit,
   resetVisitStatus,
   selectFavoriteIds,
+  selectProperties,
+  selectSavedProperties,
   selectSavedSummary,
-  toggleFavorite
+  toggleFavorite,
 } from "../store/buyerStore";
 
 import {
   AMENITY_OPTIONS,
   BHK_OPTIONS,
+  FALLBACK_PROPERTY_IMAGE,
   FURNISHING_OPTIONS,
   PROPERTY_TYPES,
-  formatPrice
-} from "../store/propertiesApi";
+  formatListingPrice,
+  formatPrice,
+} from "../store/sharedProperties";
 
+const MAX_SEARCH_BUDGET = 500000000;
+const SORT_OPTIONS = ["recommended", "low", "high"];
 
-/* =========================================================
-   BUYERS PAGE  (route: /results  and  /results/:propertyId)
-
-   Where each kind of state lives
-   ------------------------------
-   Redux Toolkit  properties (async), favorites, visit requests
-   Context API    buyer profile + saved search preferences
-   URL            sort order, "saved only" view, open property
-   Local state    filters being edited, filter drawer open/closed
-========================================================= */
-
-/* ---------- Constants ---------- */
-
-const budgetPresets = [
+const BUDGET_PRESETS = [
   { label: "Under ₹15k", min: "", max: "15000" },
   { label: "₹15k – ₹30k", min: "15000", max: "30000" },
   { label: "₹30k – ₹60k", min: "30000", max: "60000" },
-  { label: "₹60k+", min: "60000", max: "" }
+  { label: "Sale: Under ₹2 Cr", min: "", max: "20000000" },
 ];
 
-const SORT_OPTIONS = ["recommended", "low", "high"];
+const LISTING_FILTERS = [
+  { label: "All", value: "" },
+  { label: "For Rent", value: "rent" },
+  { label: "For Sale", value: "sale" },
+];
 
-
-/* ---------- Browse Homes section data (from the HEAD branch) ---------- */
-
-const BROWSE_PROPERTIES = [
-  { id: 1, badge: 'FOR RENT', featured: false, price: '₹62,000/mo', title: 'Furnished 3BHK on Golf Course Road', location: 'Sector 54, Gurgaon, Delhi NCR', beds: 3, baths: 3, sqft: '1,680', type: 'rent', img: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80' },
-  { id: 2, badge: 'FOR SALE', featured: false, price: '₹1.65 Cr', title: 'Penthouse with terrace in Adyar', location: 'Adyar, Chennai', beds: 4, baths: 4, sqft: '2,600', type: 'sale', img: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80' },
-  { id: 3, badge: 'FOR RENT', featured: true, price: '₹32,000/mo', title: 'Modern 2BHK near Hitech City', location: 'Gachibowli, Hyderabad', beds: 2, baths: 2, sqft: '1,080', type: 'rent', img: 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=80' },
-  { id: 4, badge: 'FOR SALE', featured: true, price: '₹1.85 Cr', title: 'Garden villa with private lawn', location: 'Whitefield, Bangalore', beds: 4, baths: 4, sqft: '2,850', type: 'sale', img: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=800&q=80' },
-  { id: 5, badge: 'FOR RENT', featured: true, price: '₹19,500/mo', title: 'Studio loft in Anna Nagar', location: 'Anna Nagar, Chennai', beds: 1, baths: 1, sqft: '620', type: 'rent', img: 'https://images.unsplash.com/photo-1536376072261-38c75010e6c9?auto=format&fit=crop&w=800&q=80' },
-  { id: 6, badge: 'FOR RENT', featured: true, price: '₹55,000/mo', title: 'Sunlit 3BHK in Indiranagar', location: 'Indiranagar, Bangalore', beds: 3, baths: 2, sqft: '1,450', type: 'rent', img: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=800&q=80' },
-  { id: 7, badge: 'FOR SALE', featured: false, price: '₹1.25 Cr', title: 'Independent house in Jayanagar', location: 'Jayanagar, Bangalore', beds: 3, baths: 3, sqft: '2,100', type: 'sale', img: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=800&q=80' },
-  { id: 8, badge: 'FOR RENT', featured: false, price: '₹68,000/mo', title: 'Lakeview 3BHK in Powai', location: 'Powai, Mumbai', beds: 3, baths: 2, sqft: '1,520', type: 'rent', img: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80' },
-  { id: 9, badge: 'FOR RENT', featured: false, price: '₹21,000/mo', title: 'Bright 1BHK in Baner', location: 'Baner, Pune', beds: 1, baths: 1, sqft: '640', type: 'rent', img: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80' },
-  { id: 10, badge: 'FOR SALE', featured: true, price: '₹3.20 Cr', title: 'Luxury duplex in Banjara Hills', location: 'Banjara Hills, Hyderabad', beds: 4, baths: 4, sqft: '3,200', type: 'sale', img: 'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=800&q=80' },
-  { id: 11, badge: 'FOR RENT', featured: true, price: '₹45,000/mo', title: 'Spacious 3BHK in Kalyani Nagar', location: 'Kalyani Nagar, Pune', beds: 3, baths: 3, sqft: '1,800', type: 'rent', img: 'https://images.unsplash.com/photo-1567767292278-a4f21aa2d36e?auto=format&fit=crop&w=800&q=80' },
-  { id: 12, badge: 'FOR SALE', featured: true, price: '₹2.10 Cr', title: 'Corner flat in Anna Salai', location: 'Teynampet, Chennai', beds: 3, baths: 2, sqft: '1,600', type: 'sale', img: 'https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=800&q=80' },
-]
-
-const FILTER_TABS = ['All homes', 'For rent', 'For sale']
-const CITY_LINKS = ['Bangalore', 'Hyderabad', 'Pune', 'Mumbai', 'Chennai', 'Delhi NCR']
-
-
-/* ---------- Small components ---------- */
-
+// Reusable pill button group for filter options
 function PillGroup({ options, value, onChange }) {
   return (
     <div className="nw-pills">
-      {options.map((option) => (
-        <button
-          type="button"
-          key={option}
-          className={value === option ? "nw-pill active" : "nw-pill"}
-          onClick={() => onChange(value === option ? "" : option)}
-        >
-          {option}
-        </button>
-      ))}
+      {options.map((option) => {
+        const isActive = value === option;
+        return (
+          <button
+            type="button"
+            key={option}
+            className={isActive ? "nw-pill active" : "nw-pill"}
+            onClick={() => onChange(isActive ? "" : option)}
+          >
+            {option}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-
-// Placeholder card shown while the properties are loading
+// Placeholder card shown while properties are loading
 function PropertySkeleton() {
   return (
     <div className="nw-card nw-skeleton" aria-hidden="true">
-      <div className="nw-skeleton-image"></div>
-
+      <div className="nw-skeleton-image" />
       <div className="nw-card-body">
-        <div className="nw-skeleton-line nw-w-40"></div>
-        <div className="nw-skeleton-line nw-w-70"></div>
-        <div className="nw-skeleton-line nw-w-50"></div>
-        <div className="nw-skeleton-line nw-w-90"></div>
+        <div className="nw-skeleton-line nw-w-40" />
+        <div className="nw-skeleton-line nw-w-70" />
+        <div className="nw-skeleton-line nw-w-50" />
+        <div className="nw-skeleton-line nw-w-90" />
       </div>
     </div>
   );
 }
 
-
-const PropertyCard = memo(function PropertyCard({
-  property,
-  index,
-  favorite,
-  onFavorite,
-  onOpen
-}) {
-
+// Individual property card shown in the browse grid
+function PropertyCard({ property, index, favorite, onFavorite, onOpen }) {
   const [imageFailed, setImageFailed] = useState(false);
 
+  const imageSrc = imageFailed
+    ? FALLBACK_PROPERTY_IMAGE
+    : property.image || FALLBACK_PROPERTY_IMAGE;
+
+  let listingLabel = "For Rent";
+  let listingClass = "nw-listing-chip is-rent";
+  if (property.listingType === "sale") {
+    listingLabel = "For Sale";
+    listingClass = "nw-listing-chip is-sale";
+  }
+
+  function handleCardKeyDown(event) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onOpen(property);
+    }
+  }
+
+  function handleFavoriteClick(event) {
+    event.stopPropagation();
+    onFavorite(property.id);
+  }
+
   return (
-    <div
+    <article
       className="nw-card"
-      style={{ animationDelay: `${index * 60}ms` }}
+      style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
     >
+      <div
+        className="nw-card-image"
+        onClick={() => onOpen(property)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={handleCardKeyDown}
+      >
+        <img
+          src={imageSrc}
+          alt={property.title}
+          onError={() => setImageFailed(true)}
+        />
 
-      <div className="nw-card-image">
+        <span className={listingClass}>{listingLabel}</span>
 
-        {imageFailed ? (
-          <div className="nw-image-fallback">🏠 Image unavailable</div>
+        {property.source === "seller" ? (
+          <span className="nw-badge nw-badge-owner">Owner Listed</span>
         ) : (
-          <img
-            src={property.image}
-            alt={property.title}
-            onError={() => setImageFailed(true)}
-          />
-        )}
-
-        {property.rating >= 4.8 && (
-          <span className="nw-badge">★ Top Rated</span>
+          property.rating >= 4.8 && <span className="nw-badge">★ Top Rated</span>
         )}
 
         <button
           type="button"
           className={favorite ? "nw-fav active" : "nw-fav"}
-          onClick={() => onFavorite(property.id)}
-          aria-label="Save property"
+          onClick={handleFavoriteClick}
+          aria-label={favorite ? "Remove from saved properties" : "Save property"}
+          aria-pressed={favorite}
         >
           {favorite ? "♥" : "♡"}
         </button>
 
         <span className="nw-type-chip">{property.type}</span>
-
       </div>
 
-
       <div className="nw-card-body">
-
         <div className="nw-price-row">
-          <h3>
-            {formatPrice(property.price)}
-            <small> /month</small>
-          </h3>
-          <span className="nw-bhk">{property.bhk}</span>
+          <h3>{formatListingPrice(property)}</h3>
+          <span className="nw-bhk">
+            {property.bhk || `${property.bedrooms} BHK`}
+          </span>
         </div>
 
         <h4>{property.title}</h4>
 
-        <p className="nw-location">📍 {property.location}</p>
+        <p className="nw-location">
+          📍 {property.fullLocation || property.location}
+        </p>
 
         <p className="nw-desc">{property.description}</p>
 
-        <div className="nw-tags">
-          <span>{property.furnishing}</span>
-          <span>⭐ {property.rating}</span>
-        </div>
+        {property.type === "Residential Plot" ? (
+          <div className="nw-tags">
+            <span>Freehold Plot</span>
+            {property.area && <span>{property.area} sq.ft</span>}
+            {property.floor && <span>{property.floor}</span>}
+          </div>
+        ) : (
+          <div className="nw-tags">
+            {property.furnishing && <span>{property.furnishing}</span>}
+            {property.area && <span>{property.area} sq.ft</span>}
+            {property.bathrooms > 0 && <span>{property.bathrooms} Bath</span>}
+          </div>
+        )}
 
-        <div className="nw-amenity-row">
-          {property.amenities.map((amenity) => (
-            <span key={amenity}>✓ {amenity}</span>
-          ))}
-        </div>
+        {property.amenities && property.amenities.length > 0 && (
+          <div className="nw-amenity-row">
+            {property.amenities.slice(0, 4).map((amenity) => (
+              <span key={amenity}>✓ {amenity}</span>
+            ))}
+          </div>
+        )}
 
         <button
           type="button"
           className="nw-view-btn"
           onClick={() => onOpen(property)}
         >
-          View Details →
+          View Property Details →
         </button>
-
       </div>
-
-    </div>
+    </article>
   );
-});
+}
 
+/* ---------- Contact / Enquiry & Visit Request Form ---------- */
 
-/* ---------- Visit request form (form handling + async state) ---------- */
+function validateEnquiry(values) {
+  let messageError = "";
+  if (!values.message || values.message.trim().length < 5) {
+    messageError = "Please enter a brief enquiry message (at least 5 characters).";
+  }
 
-function validateVisit(values) {
   return {
     name: validators.name(values.name),
     email: validators.email(values.email),
     phone: validators.phone(values.phone, true),
-    visitDate: validators.visitDate(values.visitDate)
+    visitDate: values.visitDate ? validators.visitDate(values.visitDate) : "",
+    message: messageError,
   };
 }
 
-function VisitRequestForm({ property }) {
-
+function PropertyEnquiryForm({ property }) {
   const dispatch = useDispatch();
   const { buyer } = useBuyer();
+  const { addEnquiry } = useSeller();
 
   const { requests, status, error } = useSelector((state) => state.visits);
-
   const existingRequest = requests.find(
-    (request) => request.propertyId === property.id
+    (request) => String(request.propertyId) === String(property.id)
   );
-
-  const sending = status === "loading";
+  const isSending = status === "loading";
 
   const form = useForm({
-
     initialValues: {
       name: buyer.name,
       email: buyer.email,
       phone: buyer.phone,
-      visitDate: ""
+      visitDate: "",
+      message: `Hi, I am interested in "${property.title}" and would like more details.`,
     },
 
-    validate: validateVisit,
+    validate: validateEnquiry,
 
     onSubmit(values) {
+      const cleanName = values.name.trim();
+      const cleanEmail = values.email.trim();
+      const cleanPhone = values.phone.trim();
+      const cleanMessage = values.message.trim();
+
+      // Save visit request in Redux
       dispatch(
         requestVisit({
           propertyId: property.id,
           propertyTitle: property.title,
-          name: values.name.trim(),
-          email: values.email.trim(),
-          phone: values.phone.trim(),
-          visitDate: values.visitDate
+          name: cleanName,
+          email: cleanEmail,
+          phone: cleanPhone,
+          visitDate: values.visitDate || todayISO(1),
         })
       );
-    }
 
+      // Also save the enquiry in SellerContext so the seller sees it
+      const fullMessage = values.visitDate
+        ? `${cleanMessage} (Preferred visit: ${values.visitDate})`
+        : cleanMessage;
+
+      addEnquiry({
+        buyerName: cleanName,
+        buyerEmail: cleanEmail,
+        buyerPhone: cleanPhone,
+        propertyId: property.id,
+        propertyTitle: property.title,
+        message: fullMessage,
+      });
+    },
   });
 
-  // Start every opened property with a clean request status
   useEffect(() => {
     dispatch(resetVisitStatus());
   }, [dispatch, property.id]);
-
 
   if (existingRequest) {
     return (
       <div className="nw-banner nw-banner-success" role="status">
         <span>
-          ✓ Visit requested for <strong>{existingRequest.visitDate}</strong>.
-          The owner will contact you on {existingRequest.phone}.
+          ✓ Enquiry sent! Your request for{" "}
+          <strong>{property.title}</strong> has been shared with the owner. They
+          will reach you at {existingRequest.phone}.
         </span>
       </div>
     );
   }
 
-  return (
-    <form
-      className="nw-visit-form"
-      onSubmit={form.handleSubmit}
-      noValidate
-    >
+  const messageField = form.getFieldProps("message");
 
-      <h3>Book a visit</h3>
+  return (
+    <form className="nw-visit-form" onSubmit={form.handleSubmit} noValidate>
+      <h3>Contact Owner / Send Enquiry</h3>
 
       <div className="nw-form-row">
-
         <FormInput
           label="Your Name"
           placeholder="Full name"
@@ -303,7 +325,6 @@ function VisitRequestForm({ property }) {
           required
           {...form.getFieldProps("phone")}
         />
-
       </div>
 
       <FormInput
@@ -316,12 +337,33 @@ function VisitRequestForm({ property }) {
       />
 
       <FormInput
-        label="Preferred visit date"
+        label="Preferred Visit Date (Optional)"
         type="date"
         min={todayISO()}
-        required
         {...form.getFieldProps("visitDate")}
       />
+
+      <div className="nw-field">
+        <label htmlFor="enquiry-msg">
+          Enquiry Message <span className="nw-required">*</span>
+        </label>
+        <textarea
+          id="enquiry-msg"
+          name="message"
+          rows="3"
+          className={
+            messageField.error ? "nw-input nw-textarea invalid" : "nw-input nw-textarea"
+          }
+          value={form.values.message}
+          onChange={form.handleChange}
+          onBlur={form.handleBlur}
+        />
+        {messageField.error && (
+          <p className="nw-error" role="alert">
+            ⚠ {messageField.error}
+          </p>
+        )}
+      </div>
 
       {status === "failed" && (
         <div className="nw-banner nw-banner-error" role="alert">
@@ -329,129 +371,313 @@ function VisitRequestForm({ property }) {
         </div>
       )}
 
-      <button
-        type="submit"
-        className="nw-view-btn"
-        disabled={sending}
-      >
-        {sending ? "Sending request..." : "Request a visit"}
+      <button type="submit" className="nw-view-btn" disabled={isSending}>
+        {isSending ? "Sending enquiry..." : "Send Enquiry →"}
       </button>
-
     </form>
   );
 }
 
-/* ---------- Property details (opened by the /results/:propertyId route) ---------- */
+/* ---------- Dedicated Property Details Page (/results/:propertyId) ---------- */
 
-function PropertyModal({ property, favorite, onFavorite, onClose }) {
+function PropertyDetailsView({ property, favorite, onFavorite, onBack }) {
+  let gallery = [property.image || FALLBACK_PROPERTY_IMAGE];
+  if (Array.isArray(property.images) && property.images.length > 0) {
+    gallery = property.images;
+  }
 
-  useEffect(() => {
-    function handleKey(e) {
-      if (e.key === "Escape") onClose();
-    }
-
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const currentIndex = activeIndex < gallery.length ? activeIndex : 0;
 
   return (
-    <div className="nw-overlay" onClick={onClose}>
-
-      <div
-        className="nw-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <section className="nw-detail-page">
+      <div className="nw-detail-topbar">
+        <button type="button" className="nw-detail-back" onClick={onBack}>
+          ← Back to Browse Homes
+        </button>
 
         <button
           type="button"
-          className="nw-modal-close"
-          onClick={onClose}
-          aria-label="Close"
+          className={favorite ? "nw-fav-toggle active" : "nw-fav-toggle"}
+          onClick={() => onFavorite(property.id)}
         >
-          ✕
+          {favorite ? "♥ Saved" : "♡ Save Property"}
         </button>
+      </div>
 
-        <img src={property.image} alt={property.title} />
-
-        <div className="nw-modal-body">
-
-          <div className="nw-price-row">
-            <h3>
-              {formatPrice(property.price)}
-              <small> /month</small>
-            </h3>
-            <span className="nw-bhk">{property.bhk}</span>
+      <div className="nw-detail-layout">
+        {/* Left: Gallery + Full Property Details */}
+        <div className="nw-detail-main">
+          <div className="nw-detail-hero">
+            <img
+              src={gallery[currentIndex] || FALLBACK_PROPERTY_IMAGE}
+              alt={property.title}
+              onError={(event) => {
+                event.target.src = FALLBACK_PROPERTY_IMAGE;
+              }}
+            />
+            <span className="nw-detail-listing-badge">
+              {property.listingType === "sale" ? "For Sale" : "For Rent"}
+            </span>
           </div>
 
-          <h2>{property.title}</h2>
+          {gallery.length > 1 && (
+            <div className="nw-detail-thumbs" role="list" aria-label="Property gallery">
+              {gallery.map((src, idx) => (
+                <button
+                  type="button"
+                  key={`${src.slice(0, 20)}-${idx}`}
+                  className={
+                    idx === currentIndex
+                      ? "nw-detail-thumb is-active"
+                      : "nw-detail-thumb"
+                  }
+                  onClick={() => setActiveIndex(idx)}
+                  aria-label={`View photo ${idx + 1}`}
+                >
+                  <img
+                    src={src}
+                    alt={`${property.title} ${idx + 1}`}
+                    onError={(event) => {
+                      event.target.src = FALLBACK_PROPERTY_IMAGE;
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
 
-          <p className="nw-location">📍 {property.location}</p>
+          <div className="nw-detail-card">
+            <div className="nw-detail-head">
+              <div>
+                <div className="nw-detail-chips">
+                  <span className="nw-bhk">{property.type}</span>
+                  {property.bhk && <span className="nw-bhk">{property.bhk}</span>}
+                  {property.source === "seller" && (
+                    <span className="nw-owner-tag">Verified Owner Listing</span>
+                  )}
+                </div>
+                <h1>{property.title}</h1>
+                <p className="nw-detail-location">
+                  📍 {property.fullLocation || property.location}
+                  {property.address ? ` — ${property.address}` : ""}
+                </p>
+                {property.landmark && (
+                  <p className="nw-detail-landmark">
+                    Landmark: Near {property.landmark}
+                  </p>
+                )}
+              </div>
 
-          <p className="nw-modal-desc">{property.description}</p>
+              <div className="nw-detail-price">
+                <strong>{formatListingPrice(property)}</strong>
+                {property.listingType !== "sale" && property.securityDeposit ? (
+                  <small>Deposit: {formatPrice(property.securityDeposit)}</small>
+                ) : null}
+              </div>
+            </div>
 
-          <div className="nw-modal-grid">
-            <div><small>Type</small><strong>{property.type}</strong></div>
-            <div><small>Furnishing</small><strong>{property.furnishing}</strong></div>
-            <div><small>Rating</small><strong>⭐ {property.rating}</strong></div>
-            <div><small>Bedrooms</small><strong>{property.bhk}</strong></div>
+            <div className="nw-detail-specs">
+              {property.type !== "Residential Plot" && (
+                <>
+                  <div>
+                    <small>Bedrooms</small>
+                    <strong>{property.bedrooms || property.bhk || "—"}</strong>
+                  </div>
+                  <div>
+                    <small>Bathrooms</small>
+                    <strong>{property.bathrooms || "—"}</strong>
+                  </div>
+                </>
+              )}
+              <div>
+                <small>Area</small>
+                <strong>
+                  {property.area ? `${property.area} sq.ft` : "Not specified"}
+                </strong>
+              </div>
+              <div>
+                <small>Furnishing</small>
+                <strong>{property.furnishing || "Not specified"}</strong>
+              </div>
+              <div>
+                <small>Property Type</small>
+                <strong>{property.type}</strong>
+              </div>
+              {property.floor && (
+                <div>
+                  <small>{property.type === "Residential Plot" ? "Plot Details" : "Floor"}</small>
+                  <strong>{property.floor}</strong>
+                </div>
+              )}
+            </div>
+
+            <div className="nw-detail-section">
+              <h2>Property Description</h2>
+              <p className="nw-detail-description">{property.description}</p>
+            </div>
+
+            <div className="nw-detail-section">
+              <h2>Amenities</h2>
+              {property.amenities && property.amenities.length > 0 ? (
+                <div className="nw-detail-amenities">
+                  {property.amenities.map((amenity) => (
+                    <span key={amenity}>✓ {amenity}</span>
+                  ))}
+                </div>
+              ) : (
+                <p className="nw-detail-empty-note">
+                  Contact owner for full amenities list.
+                </p>
+              )}
+            </div>
           </div>
-
-          <div className="nw-amenity-row">
-            {property.amenities.map((amenity) => (
-              <span key={amenity}>✓ {amenity}</span>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            className="nw-view-btn"
-            onClick={() => onFavorite(property.id)}
-          >
-            {favorite ? "♥ Saved to favorites" : "♡ Save to favorites"}
-          </button>
-
-          <VisitRequestForm property={property} />
-
         </div>
 
+        {/* Right: Contact & Enquiry Panel */}
+        <aside className="nw-detail-sidebar">
+          <div className="nw-detail-enquiry-card">
+            <div className="nw-detail-enquiry-price">
+              <span>
+                {property.listingType === "sale" ? "Sale Price" : "Monthly Rent"}
+              </span>
+              <strong>{formatListingPrice(property)}</strong>
+            </div>
+            <PropertyEnquiryForm property={property} />
+          </div>
+        </aside>
       </div>
-
-    </div>
+    </section>
   );
 }
 
-
-// Shown when the URL has an id that does not exist, e.g. /results/999
-function MissingPropertyModal({ onClose }) {
+function MissingPropertyView({ onBack }) {
   return (
-    <div className="nw-overlay" onClick={onClose}>
-
-      <div
-        className="nw-modal nw-modal-missing"
-        onClick={(e) => e.stopPropagation()}
-      >
-
-        <div className="nw-empty-icon">🏚️</div>
-
-        <h2>Property not found</h2>
-
-        <p>This listing may have been removed or the link is incorrect.</p>
-
-        <button type="button" className="nw-view-btn" onClick={onClose}>
-          Back to all homes
-        </button>
-
-      </div>
-
+    <div className="nw-empty nw-detail-missing">
+      <div className="nw-empty-icon">🏚️</div>
+      <h3>Property Not Found</h3>
+      <p>
+        This property may have been unpublished, moved to draft, or removed by
+        the owner.
+      </p>
+      <button type="button" onClick={onBack}>
+        Back to Browse Homes
+      </button>
     </div>
   );
 }
 
+// Filter and sort properties based on active filters and selected sort order
+function filterAndSortProperties({
+  properties,
+  filters,
+  sortBy,
+  showFavorites,
+  favorites,
+  budgetError,
+}) {
+  const searchQuery = filters.search.trim().toLowerCase();
+  const cityQuery = filters.location.trim().toLowerCase();
+  const selectedAmenities = filters.amenities;
 
-/* ---------- Buyers page ---------- */
+  const filtered = properties.filter((property) => {
+    // In Saved Properties view, always include saved homes (and allow keyword search)
+    if (showFavorites) {
+      const isFavorite = favorites.some(
+        (favId) => String(favId) === String(property.id)
+      );
+      if (!isFavorite) {
+        return false;
+      }
+
+      if (searchQuery) {
+        const inTitle = property.title.toLowerCase().includes(searchQuery);
+        const inLocation = property.location.toLowerCase().includes(searchQuery);
+        const inFullLoc = (property.fullLocation || "").toLowerCase().includes(searchQuery);
+        const inType = property.type.toLowerCase().includes(searchQuery);
+        if (!inTitle && !inLocation && !inFullLoc && !inType) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (searchQuery) {
+      const inTitle = property.title.toLowerCase().includes(searchQuery);
+      const inLocation = property.location.toLowerCase().includes(searchQuery);
+      const inFullLoc = (property.fullLocation || "").toLowerCase().includes(searchQuery);
+      const inType = property.type.toLowerCase().includes(searchQuery);
+      const inDesc = property.description.toLowerCase().includes(searchQuery);
+      if (!inTitle && !inLocation && !inFullLoc && !inType && !inDesc) {
+        return false;
+      }
+    }
+
+    if (filters.listingType && property.listingType !== filters.listingType) {
+      return false;
+    }
+
+    if (cityQuery) {
+      const matchesCity =
+        property.location.toLowerCase().includes(cityQuery) ||
+        (property.fullLocation || "").toLowerCase().includes(cityQuery);
+      if (!matchesCity) {
+        return false;
+      }
+    }
+
+    if (filters.type && property.type !== filters.type) {
+      return false;
+    }
+
+    if (filters.bhk && property.bhk !== filters.bhk) {
+      return false;
+    }
+
+    if (filters.furnishing && property.furnishing !== filters.furnishing) {
+      return false;
+    }
+
+    for (const amenity of selectedAmenities) {
+      if (!property.amenities.includes(amenity)) {
+        return false;
+      }
+    }
+
+    if (!budgetError && filters.minBudget !== "") {
+      if (property.price < Number(filters.minBudget)) {
+        return false;
+      }
+    }
+
+    if (!budgetError && filters.maxBudget !== "") {
+      if (property.price > Number(filters.maxBudget)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  if (sortBy === "low") {
+    return [...filtered].sort((a, b) => a.price - b.price);
+  }
+  if (sortBy === "high") {
+    return [...filtered].sort((a, b) => b.price - a.price);
+  }
+
+  return [...filtered].sort((a, b) => {
+    const timeA = new Date(a.updatedAt || a.createdAt || a.id || 0).getTime();
+    const timeB = new Date(b.updatedAt || b.createdAt || b.id || 0).getTime();
+    if (a.source === "seller" && b.source !== "seller") return -1;
+    if (b.source === "seller" && a.source !== "seller") return 1;
+    return timeB - timeA || (b.rating || 0) - (a.rating || 0);
+  });
+}
+
+/* ---------- Main Buyer Browse Page (/results) ---------- */
 
 function Results() {
-
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -461,74 +687,88 @@ function Results() {
 
   const { buyer, preferences, updatePreferences } = useBuyer();
 
-  // Redux: async property list + saved homes
-  const { items: properties, status, error } = useSelector(
-    (state) => state.properties
-  );
+  // Shared published properties and favorites from Redux store
+  const properties = useSelector(selectProperties);
+  const { status, error } = useSelector((state) => state.properties);
   const favorites = useSelector(selectFavoriteIds);
+  const savedProperties = useSelector(selectSavedProperties);
   const savedSummary = useSelector(selectSavedSummary);
 
-  // URL: how the list is shown
   const sortParam = searchParams.get("sort");
   const sortBy = SORT_OPTIONS.includes(sortParam) ? sortParam : "recommended";
   const showFavorites = searchParams.get("saved") === "1";
 
-  // Local state: the filters being edited
-  // (start from the URL if it has filters, otherwise from the saved preferences)
   const [filters, setFilters] = useState(
-    () => paramsToPreferences(searchParams) ?? preferences
+    () => paramsToPreferences(searchParams) || preferences
   );
   const [showFilters, setShowFilters] = useState(false);
 
-  const isLoading = status === "idle" || status === "loading";
-
+  const isLoading = status === "loading";
 
   useEffect(() => {
-    document.title = "NestWise | Find Your Home";
-  }, []);
+    if (propertyId) {
+      document.title = "NestWise | Property Details";
+    } else if (showFavorites) {
+      document.title = "NestWise | Saved Properties";
+    } else {
+      document.title = "NestWise | Browse Homes";
+    }
+  }, [propertyId, showFavorites]);
 
-  // Load the properties from the (mock) API
   useEffect(() => {
-    if (status === "idle") dispatch(fetchProperties());
+    if (status === "idle") {
+      dispatch(fetchProperties());
+    }
   }, [status, dispatch]);
 
+  // Collect unique city options for the location filter
+  const cities = [];
+  for (const property of properties) {
+    if (property.location && !cities.includes(property.location)) {
+      cities.push(property.location);
+    }
+  }
 
-  const cities = useMemo(
-    () => [...new Set(properties.map((p) => p.location))],
-    [properties]
+  // Calculate average monthly rent across rental properties
+  let averagePrice = 0;
+  const rentListings = properties.filter(
+    (property) => property.listingType !== "sale" && property.price > 0
   );
+  if (rentListings.length > 0) {
+    const rentSum = rentListings.reduce((sum, item) => sum + item.price, 0);
+    averagePrice = Math.round(rentSum / rentListings.length);
+  }
 
-  const averagePrice = useMemo(
-    () =>
-      properties.length
-        ? Math.round(
-            properties.reduce((sum, p) => sum + p.price, 0) / properties.length
-          )
-        : 0,
-    [properties]
-  );
-
-
-  /* ----- Changing filters: update local state, Context and the URL together ----- */
-
-  // view: sort / saved overrides.   options.replace: false adds a history entry
   function applyFilters(changedFilters, view = {}, options = {}) {
-
-    // Work on a copy so the filters currently on screen are never changed in place
     const nextFilters = {
       ...changedFilters,
-      amenities: [...changedFilters.amenities]
+      amenities: [...(changedFilters.amenities || [])],
     };
 
     setFilters(nextFilters);
     updatePreferences(nextFilters);
 
+    let sortValue = sortBy;
+    if (view.sort !== undefined) {
+      sortValue = view.sort;
+    }
+
+    let savedValue = showFavorites;
+    if (view.saved !== undefined) {
+      savedValue = view.saved;
+    }
+
     const query = preferencesToParams(nextFilters, {
-      sort: view.sort ?? sortBy,
-      saved: view.saved ?? showFavorites
+      sort: sortValue,
+      saved: savedValue,
     }).toString();
 
-    setSearchParams(query, { replace: options.replace ?? true });
+    let shouldReplace = true;
+    if (options.replace !== undefined) {
+      shouldReplace = options.replace;
+    }
+
+    setSearchParams(query, { replace: shouldReplace });
   }
 
   function updateFilter(key, value) {
@@ -536,19 +776,22 @@ function Results() {
   }
 
   function toggleAmenity(amenity) {
-    applyFilters({
-      ...filters,
-      amenities: filters.amenities.includes(amenity)
-        ? filters.amenities.filter((item) => item !== amenity)
-        : [...filters.amenities, amenity]
-    });
+    const currentAmenities = filters.amenities || [];
+    let nextAmenities;
+    if (currentAmenities.includes(amenity)) {
+      nextAmenities = currentAmenities.filter((item) => item !== amenity);
+    } else {
+      nextAmenities = [...currentAmenities, amenity];
+    }
+
+    applyFilters({ ...filters, amenities: nextAmenities });
   }
 
   function applyPreset(preset) {
     applyFilters({
       ...filters,
       minBudget: preset.min,
-      maxBudget: preset.max
+      maxBudget: preset.max,
     });
   }
 
@@ -560,15 +803,15 @@ function Results() {
     applyFilters(initialPreferences, { sort: "recommended", saved: false });
   }
 
-  // Sort order and "saved only" live in the URL; the other params stay as they are
   function changeSort(value) {
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
-
-        if (value === "recommended") next.delete("sort");
-        else next.set("sort", value);
-
+        if (value === "recommended") {
+          next.delete("sort");
+        } else {
+          next.set("sort", value);
+        }
         return next;
       },
       { replace: true }
@@ -578,187 +821,258 @@ function Results() {
   function toggleSavedView() {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
-
-      if (showFavorites) next.delete("saved");
-      else next.set("saved", "1");
-
+      if (showFavorites) {
+        next.delete("saved");
+      } else {
+        next.set("saved", "1");
+      }
       return next;
     });
   }
 
-
-  /* ----- Property details live in the URL: /results/:propertyId ----- */
-
-  const openProperty = useCallback(
-    (property) =>
-      navigate({
-        pathname: `/results/${property.id}`,
-        search: location.search
-      }),
-    [navigate, location.search]
-  );
-
-  const closeModal = useCallback(
-    () => navigate({ pathname: "/results", search: location.search }),
-    [navigate, location.search]
-  );
-
-  const handleFavorite = useCallback(
-    (id) => dispatch(toggleFavorite(id)),
-    [dispatch]
-  );
-
-  const selectedProperty = propertyId
-    ? properties.find((property) => String(property.id) === propertyId)
-    : null;
-
-
-  const budgetError =
-    Object.values(validateBudget(filters.minBudget, filters.maxBudget))[0] || "";
-
-
-  // Search + filters + favorites + sorting, all on a copy of the data
-  const visibleProperties = useMemo(() => {
-
-    const search = filters.search.trim().toLowerCase();
-    const city = filters.location.trim().toLowerCase();
-
-    const result = properties.filter((property) => {
-
-      const matchesSearch =
-        !search ||
-        property.title.toLowerCase().includes(search) ||
-        property.location.toLowerCase().includes(search) ||
-        property.type.toLowerCase().includes(search) ||
-        property.description.toLowerCase().includes(search);
-
-      const matchesCity =
-        !city || property.location.toLowerCase().includes(city);
-
-      const matchesType = !filters.type || property.type === filters.type;
-      const matchesBhk = !filters.bhk || property.bhk === filters.bhk;
-      const matchesFurnishing =
-        !filters.furnishing || property.furnishing === filters.furnishing;
-
-      const matchesAmenities = filters.amenities.every((amenity) =>
-        property.amenities.includes(amenity)
-      );
-
-      // Budget is only applied when the typed values are valid
-      const matchesMin =
-        budgetError || filters.minBudget === "" ||
-        property.price >= Number(filters.minBudget);
-
-      const matchesMax =
-        budgetError || filters.maxBudget === "" ||
-        property.price <= Number(filters.maxBudget);
-
-      const matchesFavorite = !showFavorites || favorites.includes(property.id);
-
-      return (
-        matchesSearch && matchesCity && matchesType && matchesBhk &&
-        matchesFurnishing && matchesAmenities && matchesMin &&
-        matchesMax && matchesFavorite
-      );
+  function handleOpenProperty(property) {
+    navigate({
+      pathname: `/results/${property.id}`,
+      search: location.search,
     });
+  }
 
-    const sorted = [...result];
+  function handleBackToResults() {
+    navigate({ pathname: "/results", search: location.search });
+  }
 
-    if (sortBy === "low") sorted.sort((a, b) => a.price - b.price);
-    else if (sortBy === "high") sorted.sort((a, b) => b.price - a.price);
-    else sorted.sort((a, b) => b.rating - a.rating);
+  function handleToggleFavorite(id) {
+    dispatch(toggleFavorite(id));
+  }
 
-    return sorted;
+  const budgetValidation = validateBudget(
+    filters.minBudget,
+    filters.maxBudget,
+    MAX_SEARCH_BUDGET
+  );
+  const budgetError = Object.values(budgetValidation)[0] || "";
 
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  }, [properties, filters, sortBy, showFavorites, favorites, budgetError]);
+  const visibleProperties = filterAndSortProperties({
+    properties,
+    filters,
+    sortBy,
+    showFavorites,
+    favorites,
+    budgetError,
+  });
 
-
-  // Chips that show which filters are on
+  // Build removable filter chips for active filters
   const activeChips = [];
 
-  if (filters.search.trim()) {
-    activeChips.push({ label: `"${filters.search.trim()}"`, remove: () => updateFilter("search", "") });
+  if (filters.search && filters.search.trim()) {
+    activeChips.push({
+      label: `"${filters.search.trim()}"`,
+      remove: () => updateFilter("search", ""),
+    });
+  }
+  if (filters.listingType) {
+    activeChips.push({
+      label: filters.listingType === "sale" ? "For Sale" : "For Rent",
+      remove: () => updateFilter("listingType", ""),
+    });
   }
   if (filters.location) {
-    activeChips.push({ label: `📍 ${filters.location}`, remove: () => updateFilter("location", "") });
+    activeChips.push({
+      label: `📍 ${filters.location}`,
+      remove: () => updateFilter("location", ""),
+    });
   }
   if (filters.type) {
-    activeChips.push({ label: filters.type, remove: () => updateFilter("type", "") });
+    activeChips.push({
+      label: filters.type,
+      remove: () => updateFilter("type", ""),
+    });
   }
   if (filters.bhk) {
-    activeChips.push({ label: filters.bhk, remove: () => updateFilter("bhk", "") });
+    activeChips.push({
+      label: filters.bhk,
+      remove: () => updateFilter("bhk", ""),
+    });
   }
   if (filters.furnishing) {
-    activeChips.push({ label: filters.furnishing, remove: () => updateFilter("furnishing", "") });
-  }
-  filters.amenities.forEach((amenity) => {
-    activeChips.push({ label: amenity, remove: () => toggleAmenity(amenity) });
-  });
-  if (!budgetError && (filters.minBudget || filters.maxBudget)) {
     activeChips.push({
-      label: `${formatPrice(filters.minBudget || 0)} – ${filters.maxBudget ? formatPrice(filters.maxBudget) : "No limit"}`,
-      remove: clearBudget
+      label: filters.furnishing,
+      remove: () => updateFilter("furnishing", ""),
+    });
+  }
+  for (const amenity of filters.amenities || []) {
+    activeChips.push({
+      label: amenity,
+      remove: () => toggleAmenity(amenity),
+    });
+  }
+  if (!budgetError && (filters.minBudget || filters.maxBudget)) {
+    const maxText = filters.maxBudget
+      ? formatPrice(filters.maxBudget)
+      : "No limit";
+    activeChips.push({
+      label: `${formatPrice(filters.minBudget || 0)} – ${maxText}`,
+      remove: clearBudget,
     });
   }
 
-
-  // Browse Homes section
-  const [browseSearch, setBrowseSearch] = useState('')
-  const [activeFilter, setActiveFilter] = useState('All homes')
-  const [selectedCity, setSelectedCity] = useState('')
-
-  const filteredBrowse = BROWSE_PROPERTIES.filter(p => {
-    const text = browseSearch.trim().toLowerCase()
-
-    if (text && !p.title.toLowerCase().includes(text) && !p.location.toLowerCase().includes(text)) {
-      return false
+  // If URL includes a property ID (/results/:propertyId), show Property Details page
+  if (propertyId) {
+    if (isLoading) {
+      return (
+        <div className="nw-grid" role="status" aria-label="Loading property details">
+          <PropertySkeleton />
+        </div>
+      );
     }
 
-    if (selectedCity && !p.location.toLowerCase().includes(selectedCity.toLowerCase())) {
-      return false
+    const selectedProperty = properties.find(
+      (property) => String(property.id) === String(propertyId)
+    );
+
+    if (!selectedProperty) {
+      return <MissingPropertyView onBack={handleBackToResults} />;
     }
 
-    if (activeFilter === 'For rent') return p.type === 'rent'
-    if (activeFilter === 'For sale') return p.type === 'sale'
-    return true
-  })
+    const isFav = favorites.some(
+      (favId) => String(favId) === String(selectedProperty.id)
+    );
+
+    return (
+      <PropertyDetailsView
+        key={selectedProperty.id}
+        property={selectedProperty}
+        favorite={isFav}
+        onFavorite={handleToggleFavorite}
+        onBack={handleBackToResults}
+      />
+    );
+  }
+
+  // Choose what to show in the main results area
+  function renderResultsBody() {
+    if (isLoading) {
+      return (
+        <div className="nw-grid" role="status" aria-label="Loading properties">
+          {[1, 2, 3, 4, 5, 6].map((item) => (
+            <PropertySkeleton key={item} />
+          ))}
+        </div>
+      );
+    }
+
+    if (status === "failed") {
+      return (
+        <div className="nw-empty nw-error-state" role="alert">
+          <div className="nw-empty-icon">⚠️</div>
+          <h3>Something went wrong</h3>
+          <p>{error}</p>
+          <button type="button" onClick={() => dispatch(fetchProperties())}>
+            Try Again
+          </button>
+        </div>
+      );
+    }
+
+    if (visibleProperties.length === 0) {
+      if (showFavorites && savedProperties.length === 0) {
+        return (
+          <div className="nw-empty">
+            <div className="nw-empty-icon">♡</div>
+            <h3>No saved properties yet</h3>
+            <p>
+              Tap the heart icon on any home card on the Home Page or Browse Homes to save properties to your wishlist.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate("/results")}
+            >
+              Browse Homes →
+            </button>
+          </div>
+        );
+      }
+
+      if (showFavorites) {
+        return (
+          <div className="nw-empty">
+            <div className="nw-empty-icon">🔎</div>
+            <h3>No saved properties match your search</h3>
+            <p>Clear your search keyword to view all saved homes.</p>
+            <button
+              type="button"
+              onClick={() => updateFilter("search", "")}
+            >
+              Show All Saved
+            </button>
+          </div>
+        );
+      }
+
+      return (
+        <div className="nw-empty">
+          <div className="nw-empty-icon">🔎</div>
+          <h3>No properties match your search</h3>
+          <p>Try removing a filter or widening your budget.</p>
+          <button type="button" onClick={resetFilters}>
+            Reset Filters
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="nw-grid">
+        {visibleProperties.map((property, index) => {
+          const isFav = favorites.some(
+            (favId) => String(favId) === String(property.id)
+          );
+          return (
+            <PropertyCard
+              key={property.id}
+              property={property}
+              index={index}
+              favorite={isFav}
+              onFavorite={handleToggleFavorite}
+              onOpen={handleOpenProperty}
+            />
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
-
     <>
-
       {/* HERO */}
-
       <header className="nw-hero">
-
-        <span className="nw-orb nw-orb-1"></span>
-        <span className="nw-orb nw-orb-2"></span>
-
         <div className="nw-hero-content">
-
-          <p className="nw-eyebrow">● SMART HOME SEARCH</p>
+          <p className="nw-eyebrow">CURATED HOME DISCOVERY</p>
 
           <h1>
-            <span>Find Your Perfect Home</span>
+            Browse <span>Verified Homes</span>
           </h1>
 
           <p className="nw-hero-text">
             {buyer.name
-              ? `Welcome ${buyer.name}! Search, filter and compare homes that match your needs.`
-              : "Search, filter and compare homes that match your needs."}
+              ? `Welcome ${buyer.name}. Search across platform listings and newly published owner properties.`
+              : "Search, filter, and compare rental and sale homes published directly by NestWise owners."}
           </p>
 
           <div className="nw-search">
-            <span>🔍</span>
+            <span aria-hidden="true">🔍</span>
             <input
               type="text"
               value={filters.search}
-              placeholder="Search by name, city, type..."
-              onChange={(e) => updateFilter("search", e.target.value)}
+              placeholder="Search by title, city, locality, or type..."
+              onChange={(event) => updateFilter("search", event.target.value)}
             />
             {filters.search && (
-              <button type="button" onClick={() => updateFilter("search", "")}>
+              <button
+                type="button"
+                onClick={() => updateFilter("search", "")}
+                aria-label="Clear search"
+              >
                 ✕
               </button>
             )}
@@ -767,40 +1081,57 @@ function Results() {
           <div className="nw-stats">
             <div>
               <strong>{isLoading ? "—" : properties.length}</strong>
-              <small>Listings</small>
+              <small>Published Listings</small>
             </div>
             <div>
               <strong>{isLoading ? "—" : cities.length}</strong>
               <small>Cities</small>
             </div>
             <div>
-              <strong>{isLoading ? "—" : formatPrice(averagePrice)}</strong>
-              <small>Avg. rent</small>
+              <strong>
+                {isLoading || !averagePrice ? "—" : formatPrice(averagePrice)}
+              </strong>
+              <small>Avg. Monthly Rent</small>
             </div>
           </div>
-
         </div>
-
       </header>
 
-
       <div className="nw-layout">
-
         {/* FILTER PANEL */}
-
         <aside className={showFilters ? "nw-filters open" : "nw-filters"}>
-
           <div className="nw-filters-head">
             <h2>Filters</h2>
-            <button type="button" onClick={resetFilters}>Reset all</button>
+            <button type="button" onClick={resetFilters}>
+              Reset all
+            </button>
           </div>
 
           <div className="nw-group">
             <label>Searching as</label>
-            <p className="nw-profile-name">{buyer.name || "Guest"}</p>
+            <p className="nw-profile-name">{buyer.name || "Guest Buyer"}</p>
             <Link to="/buyer" className="nw-profile-link">
               Edit my preferences →
             </Link>
+          </div>
+
+          <div className="nw-group">
+            <label>Listing Type</label>
+            <div className="nw-pills">
+              {LISTING_FILTERS.map((item) => {
+                const isSelected = (filters.listingType || "") === item.value;
+                return (
+                  <button
+                    type="button"
+                    key={item.label}
+                    className={isSelected ? "nw-pill active" : "nw-pill"}
+                    onClick={() => updateFilter("listingType", item.value)}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="nw-group">
@@ -822,7 +1153,7 @@ function Results() {
           </div>
 
           <div className="nw-group">
-            <label>Monthly Budget (₹)</label>
+            <label>Budget (₹)</label>
 
             <div className="nw-budget">
               <input
@@ -831,7 +1162,7 @@ function Results() {
                 placeholder="Min"
                 value={filters.minBudget}
                 className={budgetError ? "invalid" : ""}
-                onChange={(e) => updateFilter("minBudget", e.target.value)}
+                onChange={(event) => updateFilter("minBudget", event.target.value)}
               />
               <span>to</span>
               <input
@@ -840,14 +1171,14 @@ function Results() {
                 placeholder="Max"
                 value={filters.maxBudget}
                 className={budgetError ? "invalid" : ""}
-                onChange={(e) => updateFilter("maxBudget", e.target.value)}
+                onChange={(event) => updateFilter("maxBudget", event.target.value)}
               />
             </div>
 
             {budgetError && <p className="nw-error">⚠ {budgetError}</p>}
 
             <div className="nw-pills nw-presets">
-              {budgetPresets.map((preset) => (
+              {BUDGET_PRESETS.map((preset) => (
                 <button
                   type="button"
                   key={preset.label}
@@ -881,43 +1212,40 @@ function Results() {
           <div className="nw-group">
             <label>Amenities</label>
             <div className="nw-pills">
-              {AMENITY_OPTIONS.map((amenity) => (
-                <button
-                  type="button"
-                  key={amenity}
-                  className={
-                    filters.amenities.includes(amenity)
-                      ? "nw-pill active"
-                      : "nw-pill"
-                  }
-                  onClick={() => toggleAmenity(amenity)}
-                >
-                  {amenity}
-                </button>
-              ))}
+              {AMENITY_OPTIONS.map((amenity) => {
+                const isSelected = (filters.amenities || []).includes(amenity);
+                return (
+                  <button
+                    type="button"
+                    key={amenity}
+                    className={isSelected ? "nw-pill active" : "nw-pill"}
+                    onClick={() => toggleAmenity(amenity)}
+                  >
+                    {amenity}
+                  </button>
+                );
+              })}
             </div>
           </div>
-
         </aside>
 
-
         {/* RESULTS */}
-
         <main className="nw-results">
-
           <div className="nw-toolbar">
-
             <div>
-              <h2>Recommended Properties</h2>
+              <h2>{showFavorites ? "Saved Properties" : "Available Properties"}</h2>
               <p>
                 {isLoading
                   ? "Loading properties..."
-                  : `${visibleProperties.length} of ${properties.length} properties`}
+                  : showFavorites
+                  ? `${savedProperties.length} ${
+                      savedProperties.length === 1 ? "saved home" : "saved homes"
+                    } in your wishlist`
+                  : `${visibleProperties.length} of ${properties.length} published listings`}
               </p>
             </div>
 
             <div className="nw-toolbar-actions">
-
               <button
                 type="button"
                 className="nw-filter-toggle"
@@ -928,58 +1256,50 @@ function Results() {
 
               <button
                 type="button"
-                className={showFavorites ? "nw-fav-toggle active" : "nw-fav-toggle"}
+                className={
+                  showFavorites ? "nw-fav-toggle active" : "nw-fav-toggle"
+                }
                 onClick={toggleSavedView}
               >
-                ♥ Saved ({favorites.length})
+                ♥ Saved ({savedProperties.length})
               </button>
 
               <select
                 value={sortBy}
-                onChange={(e) => changeSort(e.target.value)}
+                onChange={(event) => changeSort(event.target.value)}
+                aria-label="Sort properties"
               >
-                <option value="recommended">Sort: Top Rated</option>
+                <option value="recommended">Sort: Newest &amp; Top Rated</option>
                 <option value="low">Price: Low to High</option>
                 <option value="high">Price: High to Low</option>
               </select>
-
             </div>
-
           </div>
-
-
-          {/* Saved homes dashboard (works like a shopping cart summary) */}
 
           {showFavorites && savedSummary.count > 0 && (
             <div className="nw-saved-summary">
-
               <div>
                 <small>Saved homes</small>
                 <strong>{savedSummary.count}</strong>
               </div>
 
               <div>
-                <small>Combined rent / month</small>
+                <small>Combined value</small>
                 <strong>{formatPrice(savedSummary.total)}</strong>
               </div>
 
               <div>
-                <small>Average rent</small>
+                <small>Average price</small>
                 <strong>{formatPrice(savedSummary.average)}</strong>
               </div>
 
-              <button
-                type="button"
-                onClick={() => dispatch(clearFavorites())}
-              >
+              <button type="button" onClick={() => dispatch(clearFavorites())}>
                 Clear saved
               </button>
-
             </div>
           )}
 
-
-          {activeChips.length > 0 && (
+          {!showFavorites && activeChips.length > 0 && (
             <div className="nw-chips">
               {activeChips.map((chip) => (
                 <button type="button" key={chip.label} onClick={chip.remove}>
@@ -992,213 +1312,9 @@ function Results() {
             </div>
           )}
 
-
-          {isLoading ? (
-
-            /* LOADING STATE */
-
-            <div className="nw-grid" role="status" aria-label="Loading properties">
-              {[1, 2, 3, 4, 5, 6].map((item) => (
-                <PropertySkeleton key={item} />
-              ))}
-            </div>
-
-          ) : status === "failed" ? (
-
-            /* ERROR STATE */
-
-            <div className="nw-empty nw-error-state" role="alert">
-
-              <div className="nw-empty-icon">⚠️</div>
-
-              <h3>Something went wrong</h3>
-
-              <p>{error}</p>
-
-              <button
-                type="button"
-                onClick={() => dispatch(fetchProperties())}
-              >
-                Try Again
-              </button>
-
-            </div>
-
-          ) : visibleProperties.length === 0 ? (
-
-            <div className="nw-empty">
-
-              <div className="nw-empty-icon">🔎</div>
-
-              <h3>
-                {showFavorites && favorites.length === 0
-                  ? "No saved properties yet"
-                  : "No properties match your search"}
-              </h3>
-
-              <p>
-                {showFavorites && favorites.length === 0
-                  ? "Tap the heart on a property to save it here."
-                  : "Try removing a filter or widening your budget."}
-              </p>
-
-              <button type="button" onClick={resetFilters}>
-                Reset Filters
-              </button>
-
-            </div>
-
-          ) : (
-
-            <div className="nw-grid">
-
-              {visibleProperties.map((property, index) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                  index={index}
-                  favorite={favorites.includes(property.id)}
-                  onFavorite={handleFavorite}
-                  onOpen={openProperty}
-                />
-              ))}
-
-            </div>
-
-          )}
-
+          {renderResultsBody()}
         </main>
-
       </div>
-
-      {/* ── BROWSE HOMES SECTION ── */}
-      <section className="browse-section">
-
-        <div className="browse-header">
-          <p className="browse-label">NESTWISE HOMES</p>
-          <h2 className="browse-title">Every available home</h2>
-          <p className="browse-count">{filteredBrowse.length} homes matching your search</p>
-        </div>
-
-        <form className="browse-search" onSubmit={e => e.preventDefault()}>
-          <span className="browse-search-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#198754" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-          </span>
-          <input
-            type="text"
-            placeholder="Search Places..."
-            value={browseSearch}
-            onChange={e => setBrowseSearch(e.target.value)}
-            className="browse-search-input"
-          />
-          <button type="submit" className="browse-search-btn">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-            Search
-          </button>
-        </form>
-
-        <div className="browse-filters">
-          {FILTER_TABS.map(tab => (
-            <button
-              type="button"
-              key={tab}
-              className={`browse-filter-tab ${activeFilter === tab ? 'active' : ''}`}
-              onClick={() => setActiveFilter(tab)}
-            >
-              {tab}
-            </button>
-          ))}
-        </div>
-
-        <div className="browse-cities">
-          {CITY_LINKS.map(city => (
-            <button
-              type="button"
-              key={city}
-              className={`browse-city-link ${selectedCity === city ? 'active' : ''}`}
-              onClick={() => setSelectedCity(prev => prev === city ? '' : city)}
-            >
-              {city}
-            </button>
-          ))}
-        </div>
-
-        {filteredBrowse.length === 0 ? (
-          <div className="browse-empty">
-            <p>No homes found matching your search.</p>
-            <button
-              type="button"
-              className="browse-clear-btn"
-              onClick={() => {
-                setBrowseSearch('')
-                setActiveFilter('All homes')
-                setSelectedCity('')
-              }}
-            >
-              Clear Filters
-            </button>
-          </div>
-        ) : (
-          <div className="browse-grid">
-            {filteredBrowse.map(p => (
-              <div key={p.id} className="browse-card">
-                <div className="browse-card-img-wrap">
-                  <img src={p.img} alt={p.title} loading="lazy" />
-                  <span className={`browse-badge-type${p.badge === 'FOR SALE' ? ' sale' : ''}`}>{p.badge}</span>
-                  {p.featured && <span className="browse-badge-featured">Featured</span>}
-                </div>
-                <div className="browse-card-body">
-                  <div className="browse-card-price">{p.price}</div>
-                  <div className="browse-card-title">{p.title}</div>
-                  <div className="browse-card-location">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#198754" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                      <circle cx="12" cy="10" r="3"/>
-                    </svg>
-                    {p.location}
-                  </div>
-                  <div className="browse-card-divider"/>
-                  <div className="browse-card-specs">
-                    <span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4v16"/><path d="M22 4v16"/><path d="M2 12h20"/><path d="M2 8h5a2 2 0 0 1 2 2v2H2"/><path d="M22 8h-5a2 2 0 0 0-2 2v2h7"/></svg>
-                      {p.beds} Beds
-                    </span>
-                    <span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6 6.5 3.5a1.5 1.5 0 0 0-1-.5C4.683 3 4 3.683 4 4.5V17a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><line x1="10" y1="5" x2="8" y2="7"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-                      {p.baths} Baths
-                    </span>
-                    <span>
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-                      {p.sqft} sq.ft
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-      </section>
-
-
-      {propertyId && status === "succeeded" && (
-        selectedProperty ? (
-          <PropertyModal
-            key={selectedProperty.id}
-            property={selectedProperty}
-            favorite={favorites.includes(selectedProperty.id)}
-            onFavorite={handleFavorite}
-            onClose={closeModal}
-          />
-        ) : (
-          <MissingPropertyModal onClose={closeModal} />
-        )
-      )}
-
     </>
   );
 }

@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useSeller } from "../../Content/SellerContext";
@@ -11,112 +10,169 @@ import {
 } from "./sellerHelpers";
 import "./Dashboard.css";
 
+// Calculate average monthly rent across the seller's rental listings
+function calculateAverageRent(properties) {
+  const rentProperties = properties.filter(
+    (property) => property.listingType !== "sale" && Number(property.rent) > 0
+  );
+  if (rentProperties.length === 0) {
+    return null;
+  }
+
+  let totalRent = 0;
+  for (const property of rentProperties) {
+    totalRent += Number(property.rent);
+  }
+  return Math.round(totalRent / rentProperties.length);
+}
+
+// Combine recent property changes and recent buyer enquiries into one sorted list
+function buildRecentActivity(properties, enquiries, visitRequests) {
+  const propertyItems = properties.map((property) => ({
+    key: `prop-${property.id}`,
+    kind: "property",
+    id: property.id,
+    title: property.title || "Untitled Property",
+    subtitle: formatPropertyLocation(property),
+    meta: formatPropertyPrice(property),
+    status: property.status || "Draft",
+    dateLabel: formatShortDate(property.updatedAt || property.createdAt),
+    sortTime: new Date(
+      property.updatedAt || property.createdAt || property.id || 0
+    ).getTime(),
+    image: property.image,
+  }));
+
+  const visitItems = visitRequests.map((request) => ({
+    key: `visit-${request.id}`,
+    kind: "enquiry",
+    title: `Visit request from ${request.name}`,
+    subtitle: request.propertyTitle || "Property Enquiry",
+    meta: request.visitDate
+      ? `Preferred visit: ${request.visitDate}`
+      : "Visit request",
+    status: "New",
+    dateLabel: request.visitDate || "Recent",
+    sortTime: Number(request.id) || new Date(request.visitDate || 0).getTime() || 0,
+  }));
+
+  const enquiryItems = enquiries.map((enquiry) => {
+    let preview = "";
+    if (enquiry.message) {
+      preview = enquiry.message;
+      if (enquiry.message.length > 68) {
+        preview = enquiry.message.slice(0, 68) + "…";
+      }
+    }
+    return {
+      key: `enq-${enquiry.id}`,
+      kind: "enquiry",
+      title: `Enquiry from ${enquiry.buyerName}`,
+      subtitle: enquiry.propertyTitle || "Property Enquiry",
+      meta: preview,
+      status: enquiry.status || "New",
+      dateLabel: formatShortDate(enquiry.date),
+      sortTime: new Date(enquiry.date || 0).getTime(),
+    };
+  });
+
+  return [...propertyItems, ...visitItems, ...enquiryItems]
+    .sort((a, b) => b.sortTime - a.sortTime)
+    .slice(0, 6);
+}
+
 function Dashboard() {
   const navigate = useNavigate();
+
+  // Get seller properties, enquiries, and profile from SellerContext
   const { properties, enquiries, seller } = useSeller();
-  const visitRequests = useSelector((state) => state.visits?.requests || []);
+  const visitRequests = useSelector((state) => {
+    if (state.visits && Array.isArray(state.visits.requests)) {
+      return state.visits.requests;
+    }
+    return [];
+  });
 
+  // Count properties by status
   const totalProperties = properties.length;
-  const publishedProperties = properties.filter((p) => p.status === "Published").length;
-  const pendingProperties = properties.filter((p) => p.status === "Pending").length;
-  const draftProperties = properties.filter((p) => p.status === "Draft").length;
+  const publishedProperties = properties.filter(
+    (property) => property.status === "Published"
+  ).length;
+  const pendingProperties = properties.filter(
+    (property) => property.status === "Pending"
+  ).length;
+  const draftProperties = properties.filter(
+    (property) => property.status === "Draft"
+  ).length;
 
-  const rentListings = properties.filter((p) => p.listingType !== "sale").length;
-  const saleListings = properties.filter((p) => p.listingType === "sale").length;
+  const rentListings = properties.filter(
+    (property) => property.listingType !== "sale"
+  ).length;
+  const saleListings = properties.filter(
+    (property) => property.listingType === "sale"
+  ).length;
 
   const totalEnquiries = enquiries.length + visitRequests.length;
   const newEnquiriesCount =
-    enquiries.filter((e) => e.status === "New").length + visitRequests.length;
+    enquiries.filter((enquiry) => enquiry.status === "New").length +
+    visitRequests.length;
 
-  const publishRate =
-    totalProperties > 0
-      ? Math.round((publishedProperties / totalProperties) * 100)
-      : 0;
+  let publishRate = 0;
+  if (totalProperties > 0) {
+    publishRate = Math.round((publishedProperties / totalProperties) * 100);
+  }
 
-  const avgMonthlyRent = useMemo(() => {
-    const rentProps = properties.filter(
-      (p) => p.listingType !== "sale" && Number(p.rent) > 0
-    );
-    if (rentProps.length === 0) return null;
-    const sum = rentProps.reduce((acc, p) => acc + Number(p.rent), 0);
-    return Math.round(sum / rentProps.length);
-  }, [properties]);
+  const avgMonthlyRent = calculateAverageRent(properties);
+  const recentActivity = buildRecentActivity(properties, enquiries, visitRequests);
 
-  const recentActivity = useMemo(() => {
-    const propertyItems = properties.map((property) => ({
-      key: `prop-${property.id}`,
-      kind: "property",
-      id: property.id,
-      title: property.title || "Untitled Property",
-      subtitle: formatPropertyLocation(property),
-      meta: formatPropertyPrice(property),
-      status: property.status || "Draft",
-      dateLabel: formatShortDate(property.updatedAt || property.createdAt),
-      sortTime: new Date(
-        property.updatedAt || property.createdAt || property.id || 0
-      ).getTime(),
-      image: property.image,
-    }));
-
-    const enquiryItems = [
-      ...visitRequests.map((req) => ({
-        key: `visit-${req.id}`,
-        kind: "enquiry",
-        title: `Visit request from ${req.name}`,
-        subtitle: req.propertyTitle || "Property Enquiry",
-        meta: req.visitDate ? `Preferred visit: ${req.visitDate}` : "Visit request",
-        status: "New",
-        dateLabel: req.visitDate || "Recent",
-        sortTime: Number(req.id) || new Date(req.visitDate || 0).getTime() || 0,
-      })),
-      ...enquiries.map((enq) => ({
-        key: `enq-${enq.id}`,
-        kind: "enquiry",
-        title: `Enquiry from ${enq.buyerName}`,
-        subtitle: enq.propertyTitle || "Property Enquiry",
-        meta: enq.message ? enq.message.slice(0, 68) + (enq.message.length > 68 ? "…" : "") : "",
-        status: enq.status || "New",
-        dateLabel: formatShortDate(enq.date),
-        sortTime: new Date(enq.date || 0).getTime(),
-      })),
-    ];
-
-    return [...propertyItems, ...enquiryItems]
-      .sort((a, b) => b.sortTime - a.sortTime)
-      .slice(0, 6);
-  }, [properties, enquiries, visitRequests]);
+  function getPercentage(count) {
+    if (totalProperties === 0) {
+      return 0;
+    }
+    return Math.round((count / totalProperties) * 100);
+  }
 
   const statusBreakdown = [
     {
       label: "Published",
       count: publishedProperties,
       colorClass: "bar-published",
-      pct: totalProperties ? Math.round((publishedProperties / totalProperties) * 100) : 0,
+      pct: getPercentage(publishedProperties),
     },
     {
       label: "Pending",
       count: pendingProperties,
       colorClass: "bar-pending",
-      pct: totalProperties ? Math.round((pendingProperties / totalProperties) * 100) : 0,
+      pct: getPercentage(pendingProperties),
     },
     {
       label: "Draft",
       count: draftProperties,
       colorClass: "bar-draft",
-      pct: totalProperties ? Math.round((draftProperties / totalProperties) * 100) : 0,
+      pct: getPercentage(draftProperties),
     },
   ];
+
+  function handleActivityClick(item) {
+    if (item.kind === "property") {
+      navigate(`/seller/properties/${item.id}`);
+    } else {
+      navigate("/seller/enquiries");
+    }
+  }
+
+  let welcomeSubtitle =
+    "Welcome back! Monitor your property portfolio and buyer enquiries from here.";
+  if (seller && seller.name) {
+    welcomeSubtitle = `Welcome back, ${seller.name}. Here is an overview of your listings and enquiries.`;
+  }
 
   return (
     <section className="dashboard">
       <div className="dashboard-header">
         <div>
           <h1>Seller Dashboard</h1>
-          <p>
-            {seller?.name
-              ? `Welcome back, ${seller.name}. Here is an overview of your listings and enquiries.`
-              : "Welcome back! Monitor your property portfolio and buyer enquiries from here."}
-          </p>
+          <p>{welcomeSubtitle}</p>
         </div>
 
         <div className="dashboard-header-actions">
@@ -180,7 +236,6 @@ function Dashboard() {
 
       {/* Main Grid: Performance Overview + Recent Activity */}
       <div className="dashboard-main-grid">
-        {/* Property Performance Overview */}
         <div className="dashboard-panel performance-panel">
           <div className="panel-header">
             <div>
@@ -204,7 +259,9 @@ function Dashboard() {
             <div className="perf-metric">
               <span className="perf-metric-label">Avg. Monthly Rent</span>
               <strong className="perf-metric-value">
-                {avgMonthlyRent ? `₹${avgMonthlyRent.toLocaleString("en-IN")}` : "—"}
+                {avgMonthlyRent
+                  ? `₹${avgMonthlyRent.toLocaleString("en-IN")}`
+                  : "—"}
               </strong>
             </div>
             <div className="perf-metric">
@@ -224,7 +281,8 @@ function Dashboard() {
                 <div className="breakdown-row-head">
                   <span className="breakdown-label">{item.label}</span>
                   <span className="breakdown-count">
-                    {item.count} {item.count === 1 ? "property" : "properties"} ({item.pct}%)
+                    {item.count} {item.count === 1 ? "property" : "properties"} (
+                    {item.pct}%)
                   </span>
                 </div>
                 <div className="breakdown-track" aria-hidden="true">
@@ -279,53 +337,49 @@ function Dashboard() {
             </div>
           ) : (
             <div className="recent-list">
-              {recentActivity.map((item) => (
-                <button
-                  type="button"
-                  className="recent-property"
-                  key={item.key}
-                  onClick={() =>
-                    item.kind === "property"
-                      ? navigate(`/seller/properties/${item.id}`)
-                      : navigate("/seller/enquiries")
-                  }
-                >
-                  {item.kind === "property" ? (
-                    <div className="recent-property-img">
-                      <img
-                        src={item.image || PROPERTY_PLACEHOLDER_IMAGE}
-                        alt={item.title}
-                        onError={(e) => {
-                          e.target.src = PROPERTY_PLACEHOLDER_IMAGE;
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div className="recent-enquiry-avatar" aria-hidden="true">
-                      💬
-                    </div>
-                  )}
+              {recentActivity.map((item) => {
+                let badgeClass = `property-status ${getStatusSlug(item.status)}`;
+                if (item.kind !== "property") {
+                  const enqSlug = String(item.status || "new").toLowerCase();
+                  badgeClass = `property-status enq-${enqSlug}`;
+                }
 
-                  <div className="recent-property-info">
-                    <h3>{item.title}</h3>
-                    <p className="recent-location">{item.subtitle}</p>
-                    <p className="recent-rent">
-                      {item.meta}
-                      {item.dateLabel ? ` · ${item.dateLabel}` : ""}
-                    </p>
-                  </div>
-
-                  <span
-                    className={`property-status ${
-                      item.kind === "property"
-                        ? getStatusSlug(item.status)
-                        : `enq-${String(item.status || "new").toLowerCase()}`
-                    }`}
+                return (
+                  <button
+                    type="button"
+                    className="recent-property"
+                    key={item.key}
+                    onClick={() => handleActivityClick(item)}
                   >
-                    {item.status}
-                  </span>
-                </button>
-              ))}
+                    {item.kind === "property" ? (
+                      <div className="recent-property-img">
+                        <img
+                          src={item.image || PROPERTY_PLACEHOLDER_IMAGE}
+                          alt={item.title}
+                          onError={(event) => {
+                            event.target.src = PROPERTY_PLACEHOLDER_IMAGE;
+                          }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="recent-enquiry-avatar" aria-hidden="true">
+                        💬
+                      </div>
+                    )}
+
+                    <div className="recent-property-info">
+                      <h3>{item.title}</h3>
+                      <p className="recent-location">{item.subtitle}</p>
+                      <p className="recent-rent">
+                        {item.meta}
+                        {item.dateLabel ? ` · ${item.dateLabel}` : ""}
+                      </p>
+                    </div>
+
+                    <span className={badgeClass}>{item.status}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

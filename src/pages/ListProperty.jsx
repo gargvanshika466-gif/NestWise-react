@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useSeller } from "../Content/SellerContext";
 import "./ListProperty.css";
 
 const AMENITIES_LIST = [
@@ -18,6 +19,7 @@ function ListProperty() {
   const [step, setStep] = useState(1);
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const { addProperty } = useSeller();
 
   // Form state across all 3 steps matching reference images
   const [formData, setFormData] = useState({
@@ -94,11 +96,45 @@ function ListProperty() {
     });
   };
 
-  const handleNext = (e) => {
-    if (e) e.preventDefault();
+  // Save the property into shared SellerContext when finishing step 3
+  function handleNext(event) {
+    if (event) {
+      event.preventDefault();
+    }
+
+    if (step === 3) {
+      let rentValue = formData.rent;
+      let salePriceValue = "";
+      if (formData.listingType === "sale") {
+        rentValue = "";
+        salePriceValue = formData.rent;
+      }
+
+      addProperty({
+        title: formData.title.trim() || "Owner Listed Home",
+        type: formData.propertyType || "Apartment",
+        listingType: formData.listingType === "sale" ? "sale" : "rent",
+        rent: rentValue,
+        salePrice: salePriceValue,
+        securityDeposit: formData.securityDeposit,
+        description: formData.description.trim(),
+        images: formData.photos,
+        image: formData.photos[0] || "",
+        city: formData.city.trim(),
+        location: formData.locality.trim() || formData.city.trim(),
+        address: formData.address.trim(),
+        bedrooms: formData.bedrooms,
+        bathrooms: formData.bathrooms,
+        area: formData.areaSqft,
+        furnishing: formData.furnishing,
+        amenities: formData.amenities,
+        status: "Published",
+      });
+    }
+
     setStep((prev) => Math.min(prev + 1, 4));
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }
 
   const handleBack = () => {
     setStep((prev) => Math.max(prev - 1, 1));
@@ -284,12 +320,12 @@ function ListProperty() {
                     onChange={(e) => handleChange("propertyType", e.target.value)}
                   >
                     <option value="Apartment">Apartment</option>
-                    <option value="Independent House">Independent House</option>
+                    <option value="House">Independent House</option>
                     <option value="Villa">Villa</option>
-                    <option value="PG">PG / Shared</option>
+                    <option value="Builder Floor">Builder Floor</option>
+                    <option value="Residential Plot">Residential Plot</option>
                     <option value="Studio">Studio</option>
-                    <option value="Hostel">Hostel</option>
-                    <option value="Room">Room</option>
+                    <option value="PG">PG / Shared</option>
                   </select>
                   <span className="lp-select-icon">
                     <svg

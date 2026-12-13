@@ -1,6 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { store, syncSharedProperties } from "../store/buyerStore";
+import { initializeSharedProperties } from "../store/sharedProperties";
 
 const SellerContext = createContext();
 
@@ -52,31 +54,38 @@ const DEFAULT_DEMO_ENQUIRIES = [
   },
 ];
 
-function readJSON(key, fallback) {
+function loadFromStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    if (raw === null) return fallback;
+    if (raw === null) {
+      return fallback;
+    }
     const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
+    return parsed || fallback;
   } catch {
     return fallback;
   }
 }
 
-function writeJSON(key, value) {
+function saveToStorage(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* ignore storage quota errors */
+    // Ignore storage quota errors
   }
 }
 
 export function SellerProvider({ children }) {
+  // Shared seller properties (seeded once with initial demo properties on first visit)
   const [properties, setProperties] = useState(() => {
-    const saved = readJSON(PROPERTIES_KEY, []);
-    return Array.isArray(saved) ? saved : [];
+    const initial = initializeSharedProperties();
+    return Array.isArray(initial) ? initial : [];
   });
 
+  // Track whether the seller just clicked Logout so SellerPage never bounces to /login
+  const [justLoggedOut, setJustLoggedOut] = useState(false);
+
+  // Track whether the seller is currently logged in
   const [sellerLoggedIn, setSellerLoggedIn] = useState(() => {
     try {
       return localStorage.getItem(LOGGED_IN_KEY) === "true";
@@ -85,15 +94,17 @@ export function SellerProvider({ children }) {
     }
   });
 
+  // Seller profile details
   const [seller, setSeller] = useState(() => {
-    const saved = readJSON(PROFILE_KEY, { name: "", email: "", phone: "" });
+    const saved = loadFromStorage(PROFILE_KEY, { name: "", email: "", phone: "" });
     return {
-      name: saved?.name || "",
-      email: saved?.email || "",
-      phone: saved?.phone || "",
+      name: saved.name || "",
+      email: saved.email || "",
+      phone: saved.phone || "",
     };
   });
 
+  // Buyer enquiries list
   const [enquiries, setEnquiries] = useState(() => {
     try {
       const raw = localStorage.getItem(ENQUIRIES_KEY);
@@ -107,130 +118,162 @@ export function SellerProvider({ children }) {
     }
   });
 
+  // Save seller properties to localStorage and sync with the Buyer Redux store
   useEffect(() => {
-    writeJSON(PROPERTIES_KEY, properties);
+    saveToStorage(PROPERTIES_KEY, properties);
+    store.dispatch(syncSharedProperties(properties));
   }, [properties]);
 
+  // Sync seller login flag with localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(LOGGED_IN_KEY, String(sellerLoggedIn));
+      if (sellerLoggedIn) {
+        localStorage.setItem(LOGGED_IN_KEY, "true");
+      } else {
+        localStorage.removeItem(LOGGED_IN_KEY);
+      }
     } catch {
-      /* ignore */
+      // Ignore storage errors
     }
   }, [sellerLoggedIn]);
 
+  // Save seller enquiries to localStorage
   useEffect(() => {
-    writeJSON(ENQUIRIES_KEY, enquiries);
+    saveToStorage(ENQUIRIES_KEY, enquiries);
   }, [enquiries]);
 
-  const addProperty = useCallback((property) => {
+  // Add a new property with a unique ID
+  function addProperty(property) {
     const now = new Date().toISOString();
     const newProperty = {
-      id: Date.now(),
+      id: Date.now() + Math.floor(Math.random() * 1000),
       createdAt: now,
       updatedAt: now,
       amenities: [],
       images: property.image ? [property.image] : [],
       ...property,
     };
-    setProperties((prevProperties) => [...prevProperties, newProperty]);
-    return newProperty;
-  }, []);
 
-  const deleteProperty = useCallback((id) => {
+    setProperties((prevProperties) => {
+      const existingIds = new Set(prevProperties.map((item) => String(item.id)));
+      while (existingIds.has(String(newProperty.id))) {
+        newProperty.id += 1;
+      }
+      return [...prevProperties, newProperty];
+    });
+
+    return newProperty;
+  }
+
+  // Delete a property by ID
+  function deleteProperty(id) {
     setProperties((prevProperties) =>
       prevProperties.filter((property) => String(property.id) !== String(id))
     );
-  }, []);
+  }
 
-  const updateProperty = useCallback((id, updatedProperty) => {
+  // Update an existing property's fields or status
+  function updateProperty(id, updatedFields) {
     const now = new Date().toISOString();
     setProperties((prevProperties) =>
-      prevProperties.map((property) =>
-        String(property.id) === String(id)
-          ? { ...property, ...updatedProperty, updatedAt: now }
-          : property
-      )
+      prevProperties.map((property) => {
+        if (String(property.id) === String(id)) {
+          return { ...property, ...updatedFields, updatedAt: now };
+        }
+        return property;
+      })
     );
-  }, []);
+  }
 
-  const updateSellerProfile = useCallback((profileData) => {
+  function updateSellerProfile(profileData) {
     setSeller((prev) => {
-      const next = {
-        name: profileData.name ?? prev.name,
-        email: profileData.email ?? prev.email,
-        phone: profileData.phone ?? prev.phone,
+      const updated = {
+        name: profileData.name !== undefined ? profileData.name : prev.name,
+        email: profileData.email !== undefined ? profileData.email : prev.email,
+        phone: profileData.phone !== undefined ? profileData.phone : prev.phone,
       };
-      writeJSON(PROFILE_KEY, next);
-      return next;
+      saveToStorage(PROFILE_KEY, updated);
+      return updated;
     });
-  }, []);
+  }
 
-  const sellerLogin = useCallback((profileData = null) => {
+  // Log the seller in and store their basic profile
+  function sellerLogin(profileData = null) {
+    setJustLoggedOut(false);
     try {
       localStorage.setItem(LOGGED_IN_KEY, "true");
       localStorage.setItem(ACTIVE_ROLE_KEY, "seller");
     } catch {
-      /* ignore */
+      // Ignore storage errors
     }
     setSellerLoggedIn(true);
 
     if (profileData) {
       setSeller((prev) => {
-        const next = {
+        const updated = {
           name: profileData.name || prev.name || "",
           email: profileData.email || prev.email || "",
           phone: profileData.phone || prev.phone || "",
         };
-        writeJSON(PROFILE_KEY, next);
-        return next;
+        saveToStorage(PROFILE_KEY, updated);
+        return updated;
       });
     }
-  }, []);
+  }
 
-  const sellerLogout = useCallback(() => {
+  // Log the seller out, clear session/role data, and keep listed properties
+  function sellerLogout() {
+    setJustLoggedOut(true);
     setSellerLoggedIn(false);
+    setSeller({ name: "", email: "", phone: "" });
     try {
       localStorage.removeItem(LOGGED_IN_KEY);
+      localStorage.removeItem(PROFILE_KEY);
       if (localStorage.getItem(ACTIVE_ROLE_KEY) === "seller") {
         localStorage.removeItem(ACTIVE_ROLE_KEY);
       }
     } catch {
-      /* ignore */
+      // Ignore storage errors
     }
-    // Note: we do NOT clear sellerProperties or sellerEnquiries so data persists across sessions
-  }, []);
+  }
 
-  const updateEnquiryStatus = useCallback((id, status) => {
-    setEnquiries((prev) =>
-      prev.map((item) =>
-        String(item.id) === String(id) ? { ...item, status } : item
-      )
+  function clearJustLoggedOut() {
+    setJustLoggedOut(false);
+  }
+
+  function updateEnquiryStatus(id, newStatus) {
+    setEnquiries((prevEnquiries) =>
+      prevEnquiries.map((item) => {
+        if (String(item.id) === String(id)) {
+          return { ...item, status: newStatus };
+        }
+        return item;
+      })
     );
-  }, []);
+  }
 
-  const addEnquiry = useCallback((enquiry) => {
+  function addEnquiry(enquiry) {
     const newEnquiry = {
-      id: `enq-${Date.now()}`,
+      id: "enq-" + Date.now(),
       date: new Date().toISOString().slice(0, 10),
       status: "New",
       isDemo: false,
       ...enquiry,
     };
-    setEnquiries((prev) => [newEnquiry, ...prev]);
+    setEnquiries((prevEnquiries) => [newEnquiry, ...prevEnquiries]);
     return newEnquiry;
-  }, []);
+  }
 
-  const resetDemoEnquiries = useCallback(() => {
-    setEnquiries((prev) => {
-      const nonDemo = prev.filter((e) => !e.isDemo);
-      return [...nonDemo, ...DEFAULT_DEMO_ENQUIRIES];
+  function resetDemoEnquiries() {
+    setEnquiries((prevEnquiries) => {
+      const realEnquiries = prevEnquiries.filter((item) => !item.isDemo);
+      return [...realEnquiries, ...DEFAULT_DEMO_ENQUIRIES];
     });
-  }, []);
+  }
 
-  const clearDemoEnquiries = useCallback(() => {
-    setEnquiries((prev) => prev.filter((e) => !e.isDemo));
-  }, []);
+  function clearDemoEnquiries() {
+    setEnquiries((prevEnquiries) => prevEnquiries.filter((item) => !item.isDemo));
+  }
 
   return (
     <SellerContext.Provider
@@ -242,6 +285,8 @@ export function SellerProvider({ children }) {
         seller,
         updateSellerProfile,
         sellerLoggedIn,
+        justLoggedOut,
+        clearJustLoggedOut,
         sellerLogin,
         sellerLogout,
         enquiries,

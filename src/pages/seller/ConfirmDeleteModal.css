@@ -1,7 +1,7 @@
 .seller-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(47, 41, 37, 0.55);
+  background: rgba(48, 45, 40, 0.55);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -13,13 +13,13 @@
 .seller-modal-card {
   width: 100%;
   max-width: 420px;
-  background: #FFFDFC;
-  border: 1px solid #E4D8CC;
-  border-radius: 16px;
+  background: var(--nw-surface);
+  border: 1px solid var(--nw-border);
+  border-radius: var(--nw-radius-lg);
   padding: 28px 26px 24px;
-  box-shadow: 0 18px 44px rgba(47, 41, 37, 0.22);
+  box-shadow: var(--nw-shadow-lg);
   text-align: center;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--nw-font-body);
 }
 
 .seller-modal-icon {
@@ -27,8 +27,8 @@
   height: 52px;
   margin: 0 auto 14px;
   border-radius: 50%;
-  background: #FDF2F2;
-  border: 1px solid #F5C6CB;
+  background: var(--nw-danger-soft);
+  border: 1px solid var(--nw-danger);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -37,20 +37,20 @@
 
 .seller-modal-card h2 {
   margin: 0 0 8px;
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: var(--nw-font-heading);
   font-size: 22px;
-  color: #4A3428;
+  color: var(--nw-text);
 }
 
 .seller-modal-card p {
   margin: 0 0 22px;
   font-size: 14px;
   line-height: 1.55;
-  color: #756A63;
+  color: var(--nw-text-muted);
 }
 
 .seller-modal-card p strong {
-  color: #2F2925;
+  color: var(--nw-text);
 }
 
 .seller-modal-actions {
@@ -62,30 +62,21 @@
 .seller-modal-confirm {
   flex: 1;
   padding: 11px 16px;
-  border-radius: 9px;
+  border-radius: var(--nw-radius-sm);
   font-size: 13.5px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .seller-modal-cancel {
-  background: #F1E7DA;
-  color: #4A3428;
-  border: 1px solid #E4D8CC;
-}
-
-.seller-modal-cancel:hover {
-  background: #E8D4C4;
+  background: var(--nw-bg-sand);
+  color: var(--nw-text);
+  border: 1px solid var(--nw-border-strong);
 }
 
 .seller-modal-confirm {
-  background: #C0392B;
-  color: #FFFDFC;
+  background: var(--nw-danger);
+  color: var(--nw-bg-ivory);
   border: none;
-}
-
-.seller-modal-confirm:hover {
-  background: #A22D21;
 }

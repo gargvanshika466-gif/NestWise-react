@@ -1,55 +1,43 @@
 /* eslint-disable react-refresh/only-export-components */
 
 /* =========================================================
-   BUYER CONTEXT  (Context API + useReducer)
+   BUYER CONTEXT  (React Context API + useState)
 
-   Global state that many pages need but that changes rarely:
-     buyer       -> name / email / phone (from sign up)
-     preferences -> the buyer's saved search (city, budget...)
-
-   Anything fetched from a server lives in the Redux store
-   (store/buyerStore.js). Anything only one component cares
-   about stays in that component's own useState.
+   Stores:
+   - buyer: name, email, phone
+   - preferences: saved property search filters
 ========================================================= */
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useReducer
-} from "react";
-
+import { createContext, useContext, useState } from "react";
 import {
   AMENITY_OPTIONS,
   BHK_OPTIONS,
   FURNISHING_OPTIONS,
-  PROPERTY_TYPES
+  PROPERTY_TYPES,
 } from "../store/propertiesApi";
-
-
-/* ---------- Shape of the saved search ---------- */
 
 export const initialPreferences = {
   search: "",
+  listingType: "",
   location: "",
   type: "",
   bhk: "",
   furnishing: "",
   amenities: [],
   minBudget: "",
-  maxBudget: ""
+  maxBudget: "",
 };
 
 const emptyBuyer = { name: "", email: "", phone: "" };
-
-
-/* ---------- localStorage helpers ---------- */
+const BUYER_DATA_KEY = "buyerData";
+const BUYER_PREFERENCES_KEY = "buyerPreferences";
+const BUYER_LOGGED_IN_KEY = "buyerLoggedIn";
+const ACTIVE_ROLE_KEY = "nestwiseActiveRole";
 
 function readStorage(key, fallback) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
-    return value ?? fallback;
+    return value || fallback;
   } catch {
     return fallback;
   }
@@ -59,44 +47,60 @@ function writeStorage(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* storage can be full or blocked - the app still works */
+    // Ignore storage errors
   }
 }
 
-// Accepts older saved shapes too (e.g. "propertyType" instead of "type")
 function normalizePreferences(saved = {}) {
+  let listingType = "";
+  if (saved.listingType === "rent" || saved.listingType === "sale") {
+    listingType = saved.listingType;
+  }
+
   return {
     search: saved.search || "",
+    listingType,
     location: saved.location || "",
     type: saved.type || saved.propertyType || "",
     bhk: saved.bhk || "",
     furnishing: saved.furnishing || "",
     amenities: Array.isArray(saved.amenities) ? saved.amenities : [],
     minBudget: saved.minBudget || "",
-    maxBudget: saved.maxBudget || ""
+    maxBudget: saved.maxBudget || "",
   };
 }
 
-
-/* ---------- Preferences <-> URL query string ---------- */
-
 const FILTER_KEYS = [
-  "q", "city", "type", "bhk", "furnishing", "amenities", "min", "max"
+  "q",
+  "listing",
+  "city",
+  "type",
+  "bhk",
+  "furnishing",
+  "amenities",
+  "min",
+  "max",
 ];
 
-const onlyIfAllowed = (list, value) => (list.includes(value) ? value : "");
+function getAllowedOption(allowedList, value) {
+  if (allowedList.includes(value)) {
+    return value;
+  }
+  return "";
+}
 
-// preferences (+ sort / saved view) -> URLSearchParams
+// Convert preferences object into URL query parameters
 export function preferencesToParams(preferences, view = {}) {
   const params = new URLSearchParams();
 
   if (preferences.search) params.set("q", preferences.search);
+  if (preferences.listingType) params.set("listing", preferences.listingType);
   if (preferences.location) params.set("city", preferences.location);
   if (preferences.type) params.set("type", preferences.type);
   if (preferences.bhk) params.set("bhk", preferences.bhk);
   if (preferences.furnishing) params.set("furnishing", preferences.furnishing);
 
-  if (preferences.amenities.length > 0) {
+  if (preferences.amenities && preferences.amenities.length > 0) {
     params.set("amenities", preferences.amenities.join(","));
   }
 
@@ -109,95 +113,125 @@ export function preferencesToParams(preferences, view = {}) {
   return params;
 }
 
-// URLSearchParams -> preferences, or null when the URL has no filters
+// Read URL query parameters back into a preferences object
 export function paramsToPreferences(params) {
-  if (!FILTER_KEYS.some((key) => params.has(key))) return null;
+  const hasAnyFilter = FILTER_KEYS.some((key) => params.has(key));
+  if (!hasAnyFilter) {
+    return null;
+  }
+
+  const listingParam = params.get("listing");
+  let listingType = "";
+  if (listingParam === "rent" || listingParam === "sale") {
+    listingType = listingParam;
+  }
+
+  const rawAmenities = params.get("amenities") || "";
+  const validAmenities = rawAmenities
+    .split(",")
+    .filter((amenity) => AMENITY_OPTIONS.includes(amenity));
 
   return {
     search: params.get("q") || "",
+    listingType,
     location: params.get("city") || "",
-    type: onlyIfAllowed(PROPERTY_TYPES, params.get("type")),
-    bhk: onlyIfAllowed(BHK_OPTIONS, params.get("bhk")),
-    furnishing: onlyIfAllowed(FURNISHING_OPTIONS, params.get("furnishing")),
-    amenities: (params.get("amenities") || "")
-      .split(",")
-      .filter((amenity) => AMENITY_OPTIONS.includes(amenity)),
+    type: getAllowedOption(PROPERTY_TYPES, params.get("type")),
+    bhk: getAllowedOption(BHK_OPTIONS, params.get("bhk")),
+    furnishing: getAllowedOption(FURNISHING_OPTIONS, params.get("furnishing")),
+    amenities: validAmenities,
     minBudget: params.get("min") || "",
-    maxBudget: params.get("max") || ""
+    maxBudget: params.get("max") || "",
   };
 }
-
-
-/* ---------- Reducer ---------- */
-
-function init() {
-  const savedBuyer = readStorage("buyerData", null);
-  const savedPreferences = readStorage("buyerPreferences", {});
-
-  return {
-    buyer: {
-      name: savedBuyer?.name || "",
-      email: savedBuyer?.email || "",
-      phone: savedBuyer?.phone || ""
-    },
-    preferences: normalizePreferences(savedPreferences)
-  };
-}
-
-function reducer(state, action) {
-  switch (action.type) {
-    case "buyer/saved":
-      return { ...state, buyer: action.payload };
-
-    case "preferences/saved":
-      return { ...state, preferences: action.payload };
-
-    default:
-      return state;
-  }
-}
-
-
-/* ---------- Provider + hook ---------- */
 
 const BuyerContext = createContext(null);
 
 export function BuyerProvider({ children }) {
+  const [buyer, setBuyer] = useState(() => {
+    const savedBuyer = readStorage(BUYER_DATA_KEY, emptyBuyer);
+    return {
+      name: savedBuyer.name || "",
+      email: savedBuyer.email || "",
+      phone: savedBuyer.phone || "",
+    };
+  });
 
-  const [state, dispatch] = useReducer(reducer, undefined, init);
+  const [buyerLoggedIn, setBuyerLoggedIn] = useState(() => {
+    try {
+      return (
+        localStorage.getItem(BUYER_LOGGED_IN_KEY) === "true" ||
+        localStorage.getItem(ACTIVE_ROLE_KEY) === "buyer"
+      );
+    } catch {
+      return false;
+    }
+  });
 
-  // "buyerData" is the same key Sign Up has always used
-  const saveBuyer = useCallback((buyer) => {
-    const next = { ...emptyBuyer, ...buyer };
-    dispatch({ type: "buyer/saved", payload: next });
-    writeStorage("buyerData", next);
-  }, []);
+  const [preferences, setPreferences] = useState(() => {
+    const savedPrefs = readStorage(BUYER_PREFERENCES_KEY, {});
+    return normalizePreferences(savedPrefs);
+  });
 
-  const updatePreferences = useCallback((preferences) => {
-    const next = normalizePreferences(preferences);
-    dispatch({ type: "preferences/saved", payload: next });
-    writeStorage("buyerPreferences", next);
-  }, []);
+  function saveBuyer(newBuyerData) {
+    const nextBuyer = { ...emptyBuyer, ...newBuyerData };
+    setBuyer(nextBuyer);
+    writeStorage(BUYER_DATA_KEY, nextBuyer);
+  }
 
-  const resetPreferences = useCallback(() => {
-    dispatch({ type: "preferences/saved", payload: initialPreferences });
-    writeStorage("buyerPreferences", initialPreferences);
-  }, []);
+  // Mark buyer session active and store their role & basic details
+  function buyerLogin(newBuyerData) {
+    saveBuyer(newBuyerData);
+    setBuyerLoggedIn(true);
+    try {
+      localStorage.setItem(BUYER_LOGGED_IN_KEY, "true");
+      localStorage.setItem(ACTIVE_ROLE_KEY, "buyer");
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
-  const value = useMemo(
-    () => ({
-      buyer: state.buyer,
-      preferences: state.preferences,
-      firstName: state.buyer.name.trim().split(" ")[0] || "",
-      saveBuyer,
-      updatePreferences,
-      resetPreferences
-    }),
-    [state, saveBuyer, updatePreferences, resetPreferences]
-  );
+  // Clear buyer authentication session, role, and personal details on logout
+  function buyerLogout() {
+    setBuyerLoggedIn(false);
+    setBuyer(emptyBuyer);
+    try {
+      localStorage.removeItem(BUYER_LOGGED_IN_KEY);
+      localStorage.removeItem(BUYER_DATA_KEY);
+      if (localStorage.getItem(ACTIVE_ROLE_KEY) === "buyer") {
+        localStorage.removeItem(ACTIVE_ROLE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function updatePreferences(newPreferences) {
+    const nextPrefs = normalizePreferences(newPreferences);
+    setPreferences(nextPrefs);
+    writeStorage(BUYER_PREFERENCES_KEY, nextPrefs);
+  }
+
+  function resetPreferences() {
+    setPreferences(initialPreferences);
+    writeStorage(BUYER_PREFERENCES_KEY, initialPreferences);
+  }
+
+  const firstName = buyer.name.trim().split(" ")[0] || "";
 
   return (
-    <BuyerContext.Provider value={value}>
+    <BuyerContext.Provider
+      value={{
+        buyer,
+        buyerLoggedIn,
+        preferences,
+        firstName,
+        saveBuyer,
+        buyerLogin,
+        buyerLogout,
+        updatePreferences,
+        resetPreferences,
+      }}
+    >
       {children}
     </BuyerContext.Provider>
   );
@@ -205,10 +239,8 @@ export function BuyerProvider({ children }) {
 
 export function useBuyer() {
   const context = useContext(BuyerContext);
-
   if (!context) {
     throw new Error("useBuyer must be used inside <BuyerProvider>");
   }
-
   return context;
 }

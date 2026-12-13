@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
@@ -18,58 +18,81 @@ function BuyerEnquiries() {
     clearDemoEnquiries,
   } = useSeller();
 
-  const visitRequests = useSelector((state) => state.visits?.requests || []);
+  const visitRequests = useSelector((state) => {
+    if (state.visits && Array.isArray(state.visits.requests)) {
+      return state.visits.requests;
+    }
+    return [];
+  });
+
   const [visitStatusOverrides, setVisitStatusOverrides] = useState({});
   const [statusFilter, setStatusFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedEnquiryId, setSelectedEnquiryId] = useState(null);
 
-  const combinedEnquiries = useMemo(() => {
-    const visitEnquiries = visitRequests.map((req) => ({
-      id: `visit-${req.id}`,
-      buyerName: req.name || "Prospective Buyer",
-      buyerEmail: req.email || "",
-      buyerPhone: req.phone || "",
-      propertyId: req.propertyId,
-      propertyTitle: req.propertyTitle || "Property Listing",
-      message: req.visitDate
-        ? `Requested a property visit for ${req.visitDate}.`
-        : "Requested a property visit.",
-      date: req.visitDate || "",
-      status: visitStatusOverrides[`visit-${req.id}`] || "New",
-      source: "visit",
-      isDemo: false,
-    }));
+  // Merge in-session buyer visit requests with stored enquiries
+  const visitEnquiries = visitRequests.map((request) => ({
+    id: `visit-${request.id}`,
+    buyerName: request.name || "Prospective Buyer",
+    buyerEmail: request.email || "",
+    buyerPhone: request.phone || "",
+    propertyId: request.propertyId,
+    propertyTitle: request.propertyTitle || "Property Listing",
+    message: request.visitDate
+      ? `Requested a property visit for ${request.visitDate}.`
+      : "Requested a property visit.",
+    date: request.visitDate || "",
+    status: visitStatusOverrides[`visit-${request.id}`] || "New",
+    source: "visit",
+    isDemo: false,
+  }));
 
-    return [...visitEnquiries, ...enquiries];
-  }, [visitRequests, visitStatusOverrides, enquiries]);
-
+  const combinedEnquiries = [...visitEnquiries, ...enquiries];
   const hasDemoEnquiries = enquiries.some((item) => item.isDemo);
 
-  const filteredEnquiries = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return combinedEnquiries.filter((item) => {
-      const matchesStatus =
-        statusFilter === "All" || item.status === statusFilter;
-      const matchesSearch =
-        !q ||
-        item.buyerName?.toLowerCase().includes(q) ||
-        item.buyerEmail?.toLowerCase().includes(q) ||
-        item.buyerPhone?.toLowerCase().includes(q) ||
-        item.propertyTitle?.toLowerCase().includes(q) ||
-        item.message?.toLowerCase().includes(q);
-      return matchesStatus && matchesSearch;
-    });
-  }, [combinedEnquiries, statusFilter, search]);
+  // Filter enquiries by status and search text
+  const query = search.trim().toLowerCase();
+  const filteredEnquiries = combinedEnquiries.filter((item) => {
+    if (statusFilter !== "All" && item.status !== statusFilter) {
+      return false;
+    }
+
+    if (!query) {
+      return true;
+    }
+
+    const matchesName =
+      item.buyerName && item.buyerName.toLowerCase().includes(query);
+    const matchesEmail =
+      item.buyerEmail && item.buyerEmail.toLowerCase().includes(query);
+    const matchesPhone =
+      item.buyerPhone && item.buyerPhone.toLowerCase().includes(query);
+    const matchesProperty =
+      item.propertyTitle && item.propertyTitle.toLowerCase().includes(query);
+    const matchesMessage =
+      item.message && item.message.toLowerCase().includes(query);
+
+    return (
+      matchesName ||
+      matchesEmail ||
+      matchesPhone ||
+      matchesProperty ||
+      matchesMessage
+    );
+  });
 
   const selectedEnquiry =
-    combinedEnquiries.find((e) => String(e.id) === String(selectedEnquiryId)) ||
+    combinedEnquiries.find((item) => String(item.id) === String(selectedEnquiryId)) ||
     null;
 
   useEffect(() => {
-    if (!selectedEnquiry) return;
-    function handleEsc(e) {
-      if (e.key === "Escape") setSelectedEnquiryId(null);
+    if (!selectedEnquiry) {
+      return;
+    }
+    function handleEsc(event) {
+      if (event.key === "Escape") {
+        setSelectedEnquiryId(null);
+      }
     }
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
@@ -87,8 +110,13 @@ function BuyerEnquiries() {
   }
 
   function findSellerProperty(propertyId) {
-    if (!propertyId) return null;
-    return properties.find((p) => String(p.id) === String(propertyId)) || null;
+    if (!propertyId) {
+      return null;
+    }
+    return (
+      properties.find((property) => String(property.id) === String(propertyId)) ||
+      null
+    );
   }
 
   return (
@@ -136,17 +164,19 @@ function BuyerEnquiries() {
       {/* Summary Cards */}
       <div className="enquiries-summary-grid">
         {FILTERS.map((item) => {
-          const count =
-            item === "All"
-              ? combinedEnquiries.length
-              : combinedEnquiries.filter((e) => e.status === item).length;
+          let count = combinedEnquiries.length;
+          if (item !== "All") {
+            count = combinedEnquiries.filter((e) => e.status === item).length;
+          }
+          const cardClass = `enq-stat-card enq-stat-${item.toLowerCase()}${
+            statusFilter === item ? " is-active" : ""
+          }`;
+
           return (
             <button
               type="button"
               key={item}
-              className={`enq-stat-card enq-stat-${item.toLowerCase()}${
-                statusFilter === item ? " is-active" : ""
-              }`}
+              className={cardClass}
               onClick={() => setStatusFilter(item)}
             >
               <span>{item === "All" ? "Total Enquiries" : item}</span>
@@ -165,7 +195,7 @@ function BuyerEnquiries() {
             className="enq-search-input"
             placeholder="Search by buyer name, phone, email, property, or message..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
             aria-label="Search buyer enquiries"
           />
           {search && (
@@ -180,17 +210,23 @@ function BuyerEnquiries() {
           )}
         </div>
 
-        <div className="enq-filter-pills" role="group" aria-label="Filter enquiries by status">
-          {FILTERS.map((f) => (
+        <div
+          className="enq-filter-pills"
+          role="group"
+          aria-label="Filter enquiries by status"
+        >
+          {FILTERS.map((filterItem) => (
             <button
               type="button"
-              key={f}
-              className={`enq-filter-pill${
-                statusFilter === f ? " is-active" : ""
-              }`}
-              onClick={() => setStatusFilter(f)}
+              key={filterItem}
+              className={
+                statusFilter === filterItem
+                  ? "enq-filter-pill is-active"
+                  : "enq-filter-pill"
+              }
+              onClick={() => setStatusFilter(filterItem)}
             >
-              {f}
+              {filterItem}
             </button>
           ))}
         </div>
@@ -243,9 +279,13 @@ function BuyerEnquiries() {
 
                       <td>
                         <div className="enq-contact-cell">
-                          {enquiry.buyerEmail && <span>{enquiry.buyerEmail}</span>}
+                          {enquiry.buyerEmail && (
+                            <span>{enquiry.buyerEmail}</span>
+                          )}
                           {enquiry.buyerPhone && (
-                            <span className="enq-phone">{enquiry.buyerPhone}</span>
+                            <span className="enq-phone">
+                              {enquiry.buyerPhone}
+                            </span>
                           )}
                         </div>
                       </td>
@@ -269,7 +309,10 @@ function BuyerEnquiries() {
                       </td>
 
                       <td>
-                        <p className="enq-message-preview" title={enquiry.message}>
+                        <p
+                          className="enq-message-preview"
+                          title={enquiry.message}
+                        >
                           {enquiry.message}
                         </p>
                       </td>
@@ -298,8 +341,8 @@ function BuyerEnquiries() {
                             className="enq-status-select"
                             aria-label={`Update status for ${enquiry.buyerName}`}
                             value={enquiry.status}
-                            onChange={(e) =>
-                              handleStatusChange(enquiry, e.target.value)
+                            onChange={(event) =>
+                              handleStatusChange(enquiry, event.target.value)
                             }
                           >
                             {ENQUIRY_STATUSES.map((st) => (
@@ -330,7 +373,7 @@ function BuyerEnquiries() {
         >
           <div
             className="enq-modal-card"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="enq-modal-header">
               <div>
@@ -385,9 +428,11 @@ function BuyerEnquiries() {
                     <button
                       type="button"
                       key={st}
-                      className={`enq-modal-status-btn${
-                        selectedEnquiry.status === st ? " is-active" : ""
-                      }`}
+                      className={
+                        selectedEnquiry.status === st
+                          ? "enq-modal-status-btn is-active"
+                          : "enq-modal-status-btn"
+                      }
                       onClick={() => handleStatusChange(selectedEnquiry, st)}
                     >
                       {st}

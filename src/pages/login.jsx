@@ -7,34 +7,41 @@ import "./login.css";
 
 const ACCOUNTS_KEY = "nestwiseAccounts";
 
+// Read saved accounts from localStorage safely
 function loadAccounts() {
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
+    if (!raw) {
+      return [];
+    }
+    const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
-function deriveNameFromEmail(email) {
+// Create a readable name from an email address when signing in without prior signup
+function getNameFromEmail(email) {
   const localPart = email.split("@")[0] || "User";
   return localPart
     .replace(/[._-]+/g, " ")
-    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .replace(/\b\w/g, (letter) => letter.toUpperCase())
     .trim();
 }
 
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { buyer, saveBuyer } = useBuyer();
+  const { buyer, buyerLogin, buyerLogout } = useBuyer();
   const { seller, sellerLogin, sellerLogout } = useSeller();
 
-  const initialRole =
-    location.state?.role === "seller" ? "seller" : "buyer";
+  let defaultRole = "buyer";
+  if (location.state && location.state.role === "seller") {
+    defaultRole = "seller";
+  }
 
-  const [role, setRole] = useState(initialRole);
+  const [role, setRole] = useState(defaultRole);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -45,10 +52,12 @@ function Login() {
     setAuthError("");
   }
 
-  function validate() {
+  function validateForm() {
     const errors = {};
-    const emailErr = validators.email(email);
-    if (emailErr) errors.email = emailErr;
+    const emailError = validators.email(email);
+    if (emailError) {
+      errors.email = emailError;
+    }
 
     if (!password) {
       errors.password = "Password is required.";
@@ -59,11 +68,11 @@ function Login() {
     return errors;
   }
 
-  function handleSubmit(e) {
-    e.preventDefault();
+  function handleLogin(event) {
+    event.preventDefault();
     setAuthError("");
 
-    const errors = validate();
+    const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -72,9 +81,10 @@ function Login() {
     const normalizedEmail = email.trim().toLowerCase();
     const accounts = loadAccounts();
     const matchedAccount = accounts.find(
-      (acc) => acc.email?.toLowerCase() === normalizedEmail
+      (account) => account.email && account.email.toLowerCase() === normalizedEmail
     );
 
+    // If this email was registered earlier, check role and password match
     if (matchedAccount) {
       if (matchedAccount.role !== role) {
         const expectedLabel =
@@ -91,55 +101,66 @@ function Login() {
       }
     }
 
+    // Handle Seller Login -> redirect to Seller Dashboard
     if (role === "seller") {
-      const sellerName =
-        matchedAccount?.name ||
-        (seller.email?.toLowerCase() === normalizedEmail ? seller.name : "") ||
-        deriveNameFromEmail(normalizedEmail);
-      const sellerPhone =
-        matchedAccount?.phone ||
-        (seller.email?.toLowerCase() === normalizedEmail ? seller.phone : "") ||
-        "";
+      let sellerName = getNameFromEmail(normalizedEmail);
+      let sellerPhone = "";
 
+      if (matchedAccount && matchedAccount.name) {
+        sellerName = matchedAccount.name;
+        sellerPhone = matchedAccount.phone || "";
+      } else if (
+        seller.email &&
+        seller.email.toLowerCase() === normalizedEmail
+      ) {
+        sellerName = seller.name || sellerName;
+        sellerPhone = seller.phone || "";
+      }
+
+      buyerLogout();
       sellerLogin({
         name: sellerName,
         email: email.trim(),
         phone: sellerPhone,
       });
 
-      const fromPath = location.state?.from;
-      const target =
-        typeof fromPath === "string" && fromPath.startsWith("/seller")
-          ? fromPath
-          : "/seller/dashboard";
-      navigate(target, { replace: true });
+      const fromPath = location.state ? location.state.from : "";
+      if (typeof fromPath === "string" && fromPath.startsWith("/seller")) {
+        navigate(fromPath, { replace: true });
+      } else {
+        navigate("/seller/dashboard", { replace: true });
+      }
       return;
     }
 
-    // Buyer login: clear any active seller session so buyer login never opens seller dashboard
+    // Handle Buyer Login -> clear any active seller session and open Buyer Page
     sellerLogout();
-    try {
-      localStorage.setItem("nestwiseActiveRole", "buyer");
-    } catch {
-      /* ignore */
+
+    let buyerName = getNameFromEmail(normalizedEmail);
+    let buyerPhone = "";
+
+    if (matchedAccount && matchedAccount.name) {
+      buyerName = matchedAccount.name;
+      buyerPhone = matchedAccount.phone || "";
+    } else if (buyer.email && buyer.email.toLowerCase() === normalizedEmail) {
+      buyerName = buyer.name || buyerName;
+      buyerPhone = buyer.phone || "";
     }
 
-    const buyerName =
-      matchedAccount?.name ||
-      (buyer.email?.toLowerCase() === normalizedEmail ? buyer.name : "") ||
-      deriveNameFromEmail(normalizedEmail);
-    const buyerPhone =
-      matchedAccount?.phone ||
-      (buyer.email?.toLowerCase() === normalizedEmail ? buyer.phone : "") ||
-      "";
-
-    saveBuyer({
+    buyerLogin({
       name: buyerName,
       email: email.trim(),
       phone: buyerPhone,
     });
 
     navigate("/buyer", { replace: true });
+  }
+
+  let welcomeText =
+    "Login to access your saved properties, preferences, and continue your home search.";
+  if (role === "seller") {
+    welcomeText =
+      "Login to manage your listed properties, track listing status, and respond to buyer enquiries.";
   }
 
   return (
@@ -150,11 +171,7 @@ function Login() {
 
           <h1>Welcome Back!</h1>
 
-          <p>
-            {role === "seller"
-              ? "Login to manage your listed properties, track listing status, and respond to buyer enquiries."
-              : "Login to access your saved properties, preferences, and continue your home search."}
-          </p>
+          <p>{welcomeText}</p>
 
           <div className="login-features">
             <div className="login-feature">
@@ -202,7 +219,9 @@ function Login() {
               type="button"
               role="tab"
               aria-selected={role === "buyer"}
-              className={`login-role-btn${role === "buyer" ? " is-active" : ""}`}
+              className={
+                role === "buyer" ? "login-role-btn is-active" : "login-role-btn"
+              }
               onClick={() => handleRoleChange("buyer")}
             >
               <span>🏠</span>
@@ -213,9 +232,11 @@ function Login() {
               type="button"
               role="tab"
               aria-selected={role === "seller"}
-              className={`login-role-btn${
-                role === "seller" ? " is-active is-seller" : ""
-              }`}
+              className={
+                role === "seller"
+                  ? "login-role-btn is-active is-seller"
+                  : "login-role-btn"
+              }
               onClick={() => handleRoleChange("seller")}
             >
               <span>🏢</span>
@@ -229,7 +250,7 @@ function Login() {
               : "Signing in as a Buyer opens your Home Preferences."}
           </p>
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleLogin} noValidate>
             <label htmlFor="login-email">Email Address</label>
             <div className="input-group">
               <span className="input-icon">📧</span>
@@ -238,8 +259,8 @@ function Login() {
                 type="email"
                 placeholder="Enter your email"
                 value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
+                onChange={(event) => {
+                  setEmail(event.target.value);
                   if (fieldErrors.email) {
                     setFieldErrors((prev) => ({ ...prev, email: "" }));
                   }
@@ -263,8 +284,8 @@ function Login() {
                 type="password"
                 placeholder="Enter your password"
                 value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
+                onChange={(event) => {
+                  setPassword(event.target.value);
                   if (fieldErrors.password) {
                     setFieldErrors((prev) => ({ ...prev, password: "" }));
                   }
@@ -287,9 +308,7 @@ function Login() {
             )}
 
             <button type="submit" className="login-submit">
-              {role === "seller"
-                ? "Login as Seller →"
-                : "Login as Buyer →"}
+              {role === "seller" ? "Login as Seller →" : "Login as Buyer →"}
             </button>
           </form>
 

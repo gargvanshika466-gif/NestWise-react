@@ -3,11 +3,11 @@
 .login-role-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 18px;
   padding: 5px;
-  background: #FAF6F0;
-  border: 1px solid #E4D8CC;
+  background: var(--nw-bg-sand);
+  border: 1px solid var(--nw-border);
   border-radius: 10px;
 }
 
@@ -20,7 +20,7 @@
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
-  color: #756A63;
+  color: var(--nw-text-muted);
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -29,30 +29,30 @@
 }
 
 .login-role-btn:hover {
-  color: #4A3428;
-  background: rgba(241, 231, 218, 0.7);
+  color: var(--nw-text);
+  background: rgba(244, 239, 230, 0.6);
 }
 
 .login-role-btn.is-active {
-  background: #FFFDFC;
-  color: #4A3428;
-  border-color: #E4D8CC;
-  box-shadow: 0 2px 8px rgba(74, 52, 40, 0.08);
+  background: var(--nw-forest);
+  color: var(--nw-bg-ivory);
+  border-color: var(--nw-forest);
+  box-shadow: var(--nw-shadow-sm);
 }
 
 .login-role-btn.is-active.is-seller {
-  background: #B85C38;
-  color: #FFFDFC;
-  border-color: #B85C38;
+  background: var(--nw-terracotta);
+  color: var(--nw-bg-ivory);
+  border-color: var(--nw-terracotta);
 }
 
 .login-role-hint {
   margin: 0 0 6px;
   padding: 9px 12px;
   border-radius: 8px;
-  background: #FAF6F0;
-  border: 1px solid #E4D8CC;
-  color: #756A63;
+  background: var(--nw-bg-ivory);
+  border: 1px solid var(--nw-border);
+  color: var(--nw-text-muted);
   font-size: 12.5px;
   line-height: 1.45;
   text-align: center;
@@ -62,9 +62,9 @@
   margin-top: 14px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #FDF2F2;
-  border: 1px solid #F5C6CB;
-  color: #B33025;
+  background: var(--nw-danger-soft);
+  border: 1px solid var(--nw-danger);
+  color: var(--nw-danger);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
@@ -73,11 +73,11 @@
 .login-field-error {
   margin: 5px 0 0;
   font-size: 12px;
-  color: #C0392B;
+  color: var(--nw-danger);
   font-weight: 500;
 }
 
 .login-card .input-group input.login-input-invalid {
-  border-color: #C0392B;
-  background: #FDF2F2;
+  border-color: var(--nw-danger);
+  background: var(--nw-danger-soft);
 }

@@ -56,7 +56,7 @@ function Signup() {
   const [role, setRole] = useState("");
   const navigate = useNavigate();
 
-  const { saveBuyer } = useBuyer();
+  const { buyerLogin, buyerLogout } = useBuyer();
   const { sellerLogin, sellerLogout } = useSeller();
 
   const buyerForm = useForm({
@@ -78,11 +78,6 @@ function Signup() {
 
       // Ensure buyer signup clears any active seller session
       sellerLogout();
-      try {
-        localStorage.setItem("nestwiseActiveRole", "buyer");
-      } catch {
-        /* ignore */
-      }
 
       saveAccountRecord({
         role: "buyer",
@@ -92,15 +87,15 @@ function Signup() {
         password: values.password
       });
 
-      // Saved in BuyerContext (and localStorage as "buyerData")
-      saveBuyer({
+      // Start buyer session and save profile in BuyerContext + localStorage
+      buyerLogin({
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone
       });
 
       // Next step of the buyer journey: choose preferences
-      navigate("/buyer");
+      navigate("/buyer", { replace: true });
 
     }
 
@@ -131,13 +126,14 @@ function Signup() {
         password: values.password
       });
 
+      buyerLogout();
       sellerLogin({
         name: cleanName,
         email: cleanEmail,
         phone: cleanPhone
       });
 
-      navigate("/seller/dashboard");
+      navigate("/seller/dashboard", { replace: true });
     }
 
   });

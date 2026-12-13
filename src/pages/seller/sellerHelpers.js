@@ -1,5 +1,6 @@
-export const PROPERTY_PLACEHOLDER_IMAGE =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='260' viewBox='0 0 400 260'%3E%3Crect width='400' height='260' fill='%23F1E7DA'/%3E%3Crect x='145' y='78' width='110' height='92' rx='12' fill='%23E8D4C4'/%3E%3Cpath d='M160 120L200 88L240 120V162H160V120Z' fill='%23B85C38' fill-opacity='0.75'/%3E%3Crect x='190' y='132' width='20' height='30' rx='3' fill='%23FFFDFC'/%3E%3C/svg%3E";
+import { FALLBACK_PROPERTY_IMAGE } from "../../store/sharedProperties";
+
+export const PROPERTY_PLACEHOLDER_IMAGE = FALLBACK_PROPERTY_IMAGE;
 
 export const PROPERTY_STATUSES = ["Published", "Pending", "Draft"];
 
@@ -14,12 +15,12 @@ export function getStatusSlug(status) {
 export function formatPropertyPrice(property) {
   if (!property) return "—";
   if (property.listingType === "sale") {
-    const amount = Number(property.salePrice);
+    const amount = Number(property.salePrice ?? property.price);
     return Number.isFinite(amount) && amount > 0
       ? `₹${amount.toLocaleString("en-IN")}`
       : "Price on request";
   }
-  const rent = Number(property.rent);
+  const rent = Number(property.rent ?? property.price);
   return Number.isFinite(rent) && rent > 0
     ? `₹${rent.toLocaleString("en-IN")}/mo`
     : "Rent on request";
