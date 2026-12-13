@@ -1,93 +1,305 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useBuyer } from "../context/BuyerContext";
+import { useSeller } from "../Content/SellerContext";
+import { validators } from "../hooks/useForm";
+import "./login.css";
+
+const ACCOUNTS_KEY = "nestwiseAccounts";
+
+function loadAccounts() {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function deriveNameFromEmail(email) {
+  const localPart = email.split("@")[0] || "User";
+  return localPart
+    .replace(/[._-]+/g, " ")
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .trim();
+}
 
 function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { buyer, saveBuyer } = useBuyer();
+  const { seller, sellerLogin, sellerLogout } = useSeller();
+
+  const initialRole =
+    location.state?.role === "seller" ? "seller" : "buyer";
+
+  const [role, setRole] = useState(initialRole);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [authError, setAuthError] = useState("");
+
+  function handleRoleChange(nextRole) {
+    setRole(nextRole);
+    setAuthError("");
+  }
+
+  function validate() {
+    const errors = {};
+    const emailErr = validators.email(email);
+    if (emailErr) errors.email = emailErr;
+
+    if (!password) {
+      errors.password = "Password is required.";
+    } else if (password.length < 4) {
+      errors.password = "Password must be at least 4 characters.";
+    }
+
+    return errors;
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    setAuthError("");
+
+    const errors = validate();
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const accounts = loadAccounts();
+    const matchedAccount = accounts.find(
+      (acc) => acc.email?.toLowerCase() === normalizedEmail
+    );
+
+    if (matchedAccount) {
+      if (matchedAccount.role !== role) {
+        const expectedLabel =
+          matchedAccount.role === "seller" ? "Seller" : "Buyer";
+        setAuthError(
+          `This email is registered as a ${expectedLabel}. Please select "${expectedLabel}" above to continue.`
+        );
+        return;
+      }
+
+      if (matchedAccount.password && matchedAccount.password !== password) {
+        setAuthError("Incorrect password. Please check and try again.");
+        return;
+      }
+    }
+
+    if (role === "seller") {
+      const sellerName =
+        matchedAccount?.name ||
+        (seller.email?.toLowerCase() === normalizedEmail ? seller.name : "") ||
+        deriveNameFromEmail(normalizedEmail);
+      const sellerPhone =
+        matchedAccount?.phone ||
+        (seller.email?.toLowerCase() === normalizedEmail ? seller.phone : "") ||
+        "";
+
+      sellerLogin({
+        name: sellerName,
+        email: email.trim(),
+        phone: sellerPhone,
+      });
+
+      const fromPath = location.state?.from;
+      const target =
+        typeof fromPath === "string" && fromPath.startsWith("/seller")
+          ? fromPath
+          : "/seller/dashboard";
+      navigate(target, { replace: true });
+      return;
+    }
+
+    // Buyer login: clear any active seller session so buyer login never opens seller dashboard
+    sellerLogout();
+    try {
+      localStorage.setItem("nestwiseActiveRole", "buyer");
+    } catch {
+      /* ignore */
+    }
+
+    const buyerName =
+      matchedAccount?.name ||
+      (buyer.email?.toLowerCase() === normalizedEmail ? buyer.name : "") ||
+      deriveNameFromEmail(normalizedEmail);
+    const buyerPhone =
+      matchedAccount?.phone ||
+      (buyer.email?.toLowerCase() === normalizedEmail ? buyer.phone : "") ||
+      "";
+
+    saveBuyer({
+      name: buyerName,
+      email: email.trim(),
+      phone: buyerPhone,
+    });
+
+    navigate("/buyer", { replace: true });
+  }
+
   return (
     <div className="login-page">
+      <div className="login-left">
+        <div className="login-left-content">
+          <h2 className="login-brand">NestWise</h2>
 
-        <div className="login-left">
+          <h1>Welcome Back!</h1>
 
-          <div className="login-left-content">
+          <p>
+            {role === "seller"
+              ? "Login to manage your listed properties, track listing status, and respond to buyer enquiries."
+              : "Login to access your saved properties, preferences, and continue your home search."}
+          </p>
 
-            <h2 className="login-brand">NestWise</h2>
-
-            <h1>Welcome Back!</h1>
-
-            <p>
-              Login to access your saved properties,
-              preferences, and continue your home search.
-            </p>
-
-            <div className="login-features">
-
-              <div className="login-feature">
-                <span className="feature-icon">🔍</span>
-                <span>Smart property matching</span>
-              </div>
-
-              <div className="login-feature">
-                <span className="feature-icon">💰</span>
-                <span>Budget-friendly options</span>
-              </div>
-
-              <div className="login-feature">
-                <span className="feature-icon">✅</span>
-                <span>Verified listings only</span>
-              </div>
-
+          <div className="login-features">
+            <div className="login-feature">
+              <span className="feature-icon">🔍</span>
+              <span>
+                {role === "seller"
+                  ? "Real-time property status tracking"
+                  : "Smart property matching"}
+              </span>
             </div>
 
+            <div className="login-feature">
+              <span className="feature-icon">💰</span>
+              <span>
+                {role === "seller"
+                  ? "Manage rent & sale listings easily"
+                  : "Budget-friendly options"}
+              </span>
+            </div>
+
+            <div className="login-feature">
+              <span className="feature-icon">✅</span>
+              <span>
+                {role === "seller"
+                  ? "Direct buyer enquiry inbox"
+                  : "Verified listings only"}
+              </span>
+            </div>
           </div>
-
         </div>
-
-        <div className="login-right">
-
-          <div className="login-card">
-
-            <div className="login-icon">🔑</div>
-
-            <h1>Login</h1>
-
-            <p className="login-text">
-              Enter your credentials to continue
-            </p>
-
-            <form>
-
-              <label>Email Address</label>
-              <div className="input-group">
-                <span className="input-icon">📧</span>
-                <input
-                  type="email"
-                  placeholder="Enter your email"
-                />
-              </div>
-
-              <label>Password</label>
-              <div className="input-group">
-                <span className="input-icon">🔒</span>
-                <input
-                  type="password"
-                  placeholder="Enter your password"
-                />
-              </div>
-
-              <button type="submit" className="login-submit">
-                Login →
-              </button>
-
-            </form>
-
-            <p className="signup-text">
-              Don't have an account?
-              <Link to="/signup"> Create one</Link>
-            </p>
-
-          </div>
-
-        </div>
-
       </div>
+
+      <div className="login-right">
+        <div className="login-card">
+          <div className="login-icon">🔑</div>
+
+          <h1>Login</h1>
+
+          <p className="login-text">
+            Choose your account type and enter your credentials
+          </p>
+
+          <div className="login-role-switch" role="tablist" aria-label="Account role">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={role === "buyer"}
+              className={`login-role-btn${role === "buyer" ? " is-active" : ""}`}
+              onClick={() => handleRoleChange("buyer")}
+            >
+              <span>🏠</span>
+              <span>Buyer</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={role === "seller"}
+              className={`login-role-btn${
+                role === "seller" ? " is-active is-seller" : ""
+              }`}
+              onClick={() => handleRoleChange("seller")}
+            >
+              <span>🏢</span>
+              <span>Seller</span>
+            </button>
+          </div>
+
+          <p className="login-role-hint">
+            {role === "seller"
+              ? "Signing in as a Seller opens your Seller Dashboard."
+              : "Signing in as a Buyer opens your Home Preferences."}
+          </p>
+
+          <form onSubmit={handleSubmit} noValidate>
+            <label htmlFor="login-email">Email Address</label>
+            <div className="input-group">
+              <span className="input-icon">📧</span>
+              <input
+                id="login-email"
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) {
+                    setFieldErrors((prev) => ({ ...prev, email: "" }));
+                  }
+                  if (authError) setAuthError("");
+                }}
+                className={fieldErrors.email ? "login-input-invalid" : ""}
+                autoComplete="email"
+              />
+            </div>
+            {fieldErrors.email && (
+              <p className="login-field-error" role="alert">
+                {fieldErrors.email}
+              </p>
+            )}
+
+            <label htmlFor="login-password">Password</label>
+            <div className="input-group">
+              <span className="input-icon">🔒</span>
+              <input
+                id="login-password"
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((prev) => ({ ...prev, password: "" }));
+                  }
+                  if (authError) setAuthError("");
+                }}
+                className={fieldErrors.password ? "login-input-invalid" : ""}
+                autoComplete="current-password"
+              />
+            </div>
+            {fieldErrors.password && (
+              <p className="login-field-error" role="alert">
+                {fieldErrors.password}
+              </p>
+            )}
+
+            {authError && (
+              <div className="login-error-banner" role="alert">
+                {authError}
+              </div>
+            )}
+
+            <button type="submit" className="login-submit">
+              {role === "seller"
+                ? "Login as Seller →"
+                : "Login as Buyer →"}
+            </button>
+          </form>
+
+          <p className="signup-text">
+            Don't have an account?
+            <Link to="/signup"> Create one</Link>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 

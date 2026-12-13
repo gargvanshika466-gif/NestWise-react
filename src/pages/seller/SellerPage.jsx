@@ -1,148 +1,177 @@
-import { useState, useRef, useEffect } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
 import "./SellerPage.css";
 
+function SidebarIcon({ name }) {
+  switch (name) {
+    case "dashboard":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="9" rx="1.5" />
+          <rect x="14" y="3" width="7" height="5" rx="1.5" />
+          <rect x="14" y="12" width="7" height="9" rx="1.5" />
+          <rect x="3" y="16" width="7" height="5" rx="1.5" />
+        </svg>
+      );
+    case "publish":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <line x1="12" y1="8" x2="12" y2="16" />
+          <line x1="8" y1="12" x2="16" y2="12" />
+        </svg>
+      );
+    case "properties":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10.5z" />
+          <path d="M9 21V12h6v9" />
+        </svg>
+      );
+    case "enquiries":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+      );
+    case "status":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 3v18h18" />
+          <rect x="7" y="11" width="3" height="6" rx="0.5" />
+          <rect x="12" y="7" width="3" height="10" rx="0.5" />
+          <rect x="17" y="13" width="3" height="4" rx="0.5" />
+        </svg>
+      );
+    case "logout":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
+const NAV_ITEMS = [
+  { to: "/seller/dashboard", label: "Dashboard", icon: "dashboard" },
+  { to: "/seller/publish", label: "Publish Property", icon: "publish" },
+  { to: "/seller/properties", label: "My Properties", icon: "properties" },
+  { to: "/seller/enquiries", label: "Buyer Enquiries", icon: "enquiries" },
+  { to: "/seller/status", label: "Status", icon: "status" },
+];
+
 function SellerPage() {
   const navigate = useNavigate();
-  const { sellerLogout } = useSeller();
+  const location = useLocation();
+  const { sellerLoggedIn, sellerLogout, seller } = useSeller();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    function handleClickOutside(e) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  function handleLogout() {
-    sellerLogout();
-    setDropdownOpen(false);
-    navigate("/");
+  if (!sellerLoggedIn) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ role: "seller", from: location.pathname }}
+      />
+    );
   }
 
-  function handleProfileClick() {
-    setDropdownOpen(false);
-    navigate("/seller/profile");
+  function handleLogout() {
+    setMobileMenuOpen(false);
+    sellerLogout();
+    navigate("/login", { replace: true });
   }
 
   return (
     <div className="seller-page">
-
-      <aside className="seller-sidebar">
-
-        <div className="seller-logo">
-          <h1>NestWise</h1>
-          <p>Seller Panel</p>
+      {/* Mobile Top Bar */}
+      <header className="seller-mobile-bar">
+        <div className="seller-mobile-brand">
+          <span className="seller-brand-mark" aria-hidden="true">N</span>
+          <div>
+            <strong>NestWise</strong>
+            <span>Seller Panel</span>
+          </div>
         </div>
 
+        <button
+          type="button"
+          className="seller-menu-toggle"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-expanded={mobileMenuOpen}
+          aria-label="Toggle seller navigation"
+        >
+          {mobileMenuOpen ? "✕" : "☰"}
+        </button>
+      </header>
 
-        <nav className="seller-nav">
+      {mobileMenuOpen && (
+        <div
+          className="seller-sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
-          <NavLink
-            to="/seller/dashboard"
-            className={({ isActive }) =>
-              isActive ? "seller-nav-link active" : "seller-nav-link"
-            }
-          >
-            <span className="nav-icon">🏠</span>
-            Dashboard
-          </NavLink>
-
-
-          <NavLink
-            to="/seller/publish"
-            className={({ isActive }) =>
-              isActive ? "seller-nav-link active" : "seller-nav-link"
-            }
-          >
-            <span className="nav-icon">➕</span>
-            Publish Property
-          </NavLink>
-
-
-          <NavLink
-            to="/seller/properties"
-            className={({ isActive }) =>
-              isActive ? "seller-nav-link active" : "seller-nav-link"
-            }
-          >
-            <span className="nav-icon">🏢</span>
-            My Properties
-          </NavLink>
-
-
-          <NavLink
-            to="/seller/status"
-            className={({ isActive }) =>
-              isActive ? "seller-nav-link active" : "seller-nav-link"
-            }
-          >
-            <span className="nav-icon">📊</span>
-            Status
-          </NavLink>
-
-        </nav>
-
-
-        {/* Account Section with Dropdown */}
-        <div className="seller-account-wrap" ref={dropdownRef}>
-
-          {/* Dropdown Menu */}
-          {dropdownOpen && (
-            <div className="seller-account-dropdown">
-              <button
-                className="seller-dropdown-item"
-                onClick={handleProfileClick}
-              >
-                <span>👤</span>
-                <span>Seller Profile</span>
-              </button>
-              <div className="seller-dropdown-divider" />
-              <button
-                className="seller-dropdown-item seller-dropdown-logout"
-                onClick={handleLogout}
-              >
-                <span>🚪</span>
-                <span>Logout</span>
-              </button>
+      <aside className={`seller-sidebar${mobileMenuOpen ? " is-open" : ""}`}>
+        <div className="seller-logo">
+          <div className="seller-logo-row">
+            <span className="seller-brand-mark" aria-hidden="true">N</span>
+            <div>
+              <h1>NestWise</h1>
+              <p>Seller Panel</p>
+            </div>
+          </div>
+          {seller?.name && (
+            <div className="seller-identity-pill" title={seller.email || seller.name}>
+              <span className="seller-identity-dot" aria-hidden="true" />
+              <span>{seller.name}</span>
             </div>
           )}
-
-          {/* Footer Trigger */}
-          <button
-            className="seller-sidebar-footer"
-            onClick={() => setDropdownOpen((prev) => !prev)}
-            aria-expanded={dropdownOpen}
-            aria-haspopup="true"
-          >
-            <div className="seller-account-avatar">
-              👤
-            </div>
-            <div className="seller-account-info">
-              <p>Seller Account</p>
-              <span>Manage your profile</span>
-            </div>
-            <span className={`seller-account-arrow${dropdownOpen ? " arrow-up" : ""}`}>
-              ›
-            </span>
-          </button>
-
         </div>
 
+        <nav className="seller-nav" aria-label="Seller navigation">
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                isActive ? "seller-nav-link active" : "seller-nav-link"
+              }
+            >
+              <span className="nav-icon">
+                <SidebarIcon name={item.icon} />
+              </span>
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="seller-sidebar-bottom">
+          <button
+            type="button"
+            className="seller-nav-link seller-logout-btn"
+            onClick={handleLogout}
+          >
+            <span className="nav-icon">
+              <SidebarIcon name="logout" />
+            </span>
+            <span>Logout</span>
+          </button>
+        </div>
       </aside>
 
-
       <main className="seller-content">
-        <Outlet />
+        <div className="seller-content-inner">
+          <Outlet />
+        </div>
       </main>
-
     </div>
   );
 }

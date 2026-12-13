@@ -24,6 +24,8 @@ import SellerPage from "./pages/seller/SellerPage";
 import Dashboard from "./pages/seller/Dashboard";
 import PublishProperty from "./pages/seller/PublishProperty";
 import MyProperties from "./pages/seller/MyProperties";
+import PropertyView from "./pages/seller/PropertyView";
+import BuyerEnquiries from "./pages/seller/BuyerEnquiries";
 import Status from "./pages/seller/Status";
 import EditProperty from "./pages/seller/EditProperty";
 
@@ -119,16 +121,34 @@ function App() {
                   element={<MyProperties />}
                 />
 
-                {/* Status */}
+                {/* View Property */}
                 <Route
-                  path="status"
-                  element={<Status />}
+                  path="properties/:id"
+                  element={<PropertyView />}
                 />
 
                 {/* Edit Property */}
                 <Route
                   path="properties/:id/edit"
                   element={<EditProperty />}
+                />
+
+                {/* Buyer Enquiries */}
+                <Route
+                  path="enquiries"
+                  element={<BuyerEnquiries />}
+                />
+
+                {/* Status */}
+                <Route
+                  path="status"
+                  element={<Status />}
+                />
+
+                {/* Fallback */}
+                <Route
+                  path="*"
+                  element={<Navigate to="dashboard" replace />}
                 />
 
               </Route>

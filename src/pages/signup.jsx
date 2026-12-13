@@ -4,10 +4,41 @@ import { Link, useNavigate } from "react-router-dom";
 import FormInput from "../components/FormInput";
 import useForm, { validators } from "../hooks/useForm";
 import { useBuyer } from "../context/BuyerContext";
+import { useSeller } from "../Content/SellerContext";
 
+const ACCOUNTS_KEY = "nestwiseAccounts";
+
+function saveAccountRecord(account) {
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_KEY);
+    const existing = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(existing) ? existing : [];
+    const filtered = list.filter(
+      (item) => item.email?.toLowerCase() !== account.email.toLowerCase()
+    );
+    filtered.push(account);
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(filtered));
+  } catch {
+    /* ignore storage issues */
+  }
+}
 
 // Validation rules for the buyer sign up form
 function validateBuyerSignup(values) {
+  return {
+    name: validators.name(values.name),
+    email: validators.email(values.email),
+    phone: validators.phone(values.phone, true),
+    password: validators.password(values.password),
+    confirmPassword: validators.confirmPassword(
+      values.confirmPassword,
+      values.password
+    )
+  };
+}
+
+// Validation rules for the seller sign up form
+function validateSellerSignup(values) {
   return {
     name: validators.name(values.name),
     email: validators.email(values.email),
@@ -26,6 +57,7 @@ function Signup() {
   const navigate = useNavigate();
 
   const { saveBuyer } = useBuyer();
+  const { sellerLogin, sellerLogout } = useSeller();
 
   const buyerForm = useForm({
 
@@ -40,12 +72,31 @@ function Signup() {
     validate: validateBuyerSignup,
 
     onSubmit(values) {
+      const cleanName = values.name.trim();
+      const cleanEmail = values.email.trim();
+      const cleanPhone = values.phone.trim();
+
+      // Ensure buyer signup clears any active seller session
+      sellerLogout();
+      try {
+        localStorage.setItem("nestwiseActiveRole", "buyer");
+      } catch {
+        /* ignore */
+      }
+
+      saveAccountRecord({
+        role: "buyer",
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        password: values.password
+      });
 
       // Saved in BuyerContext (and localStorage as "buyerData")
       saveBuyer({
-        name: values.name.trim(),
-        email: values.email.trim(),
-        phone: values.phone.trim()
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone
       });
 
       // Next step of the buyer journey: choose preferences
@@ -55,12 +106,41 @@ function Signup() {
 
   });
 
+  const sellerForm = useForm({
 
-  const handleSellerAccount = () => {
+    initialValues: {
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      phone: ""
+    },
 
-    navigate("/seller");
+    validate: validateSellerSignup,
 
-  };
+    onSubmit(values) {
+      const cleanName = values.name.trim();
+      const cleanEmail = values.email.trim();
+      const cleanPhone = values.phone.trim();
+
+      saveAccountRecord({
+        role: "seller",
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        password: values.password
+      });
+
+      sellerLogin({
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone
+      });
+
+      navigate("/seller/dashboard");
+    }
+
+  });
 
 
   return (
@@ -136,7 +216,7 @@ function Signup() {
                   on NestWise.
                 </p>
 
-                <button>
+                <button type="button">
                   Continue as Buyer
                 </button>
 
@@ -162,7 +242,7 @@ function Signup() {
                   thousands of students.
                 </p>
 
-                <button>
+                <button type="button">
                   Continue as Seller
                 </button>
 
@@ -241,61 +321,66 @@ function Signup() {
 
             {role === "seller" && (
 
-              <div className="signup-form">
+              <form
+                className="signup-form"
+                onSubmit={sellerForm.handleSubmit}
+                noValidate
+              >
 
                 <h2>
                   <span className="form-icon">📋</span>
                   Seller Information
                 </h2>
 
-                <div className="input-group">
-                  <span className="input-icon">👤</span>
-                  <input
-                    type="text"
-                    placeholder="Full Name"
-                  />
-                </div>
+                <FormInput
+                  icon="👤"
+                  type="text"
+                  placeholder="Full Name"
+                  autoComplete="name"
+                  {...sellerForm.getFieldProps("name")}
+                />
 
-                <div className="input-group">
-                  <span className="input-icon">📧</span>
-                  <input
-                    type="email"
-                    placeholder="Email Address"
-                  />
-                </div>
+                <FormInput
+                  icon="📧"
+                  type="email"
+                  placeholder="Email Address"
+                  autoComplete="email"
+                  {...sellerForm.getFieldProps("email")}
+                />
 
-                <div className="input-group">
-                  <span className="input-icon">🔒</span>
-                  <input
-                    type="password"
-                    placeholder="Password"
-                  />
-                </div>
+                <FormInput
+                  icon="🔒"
+                  type="password"
+                  placeholder="Password"
+                  autoComplete="new-password"
+                  {...sellerForm.getFieldProps("password")}
+                />
 
-                <div className="input-group">
-                  <span className="input-icon">🔒</span>
-                  <input
-                    type="password"
-                    placeholder="Confirm Password"
-                  />
-                </div>
+                <FormInput
+                  icon="🔒"
+                  type="password"
+                  placeholder="Confirm Password"
+                  autoComplete="new-password"
+                  {...sellerForm.getFieldProps("confirmPassword")}
+                />
 
-                <div className="input-group">
-                  <span className="input-icon">📱</span>
-                  <input
-                    type="text"
-                    placeholder="Phone Number"
-                  />
-                </div>
+                <FormInput
+                  icon="📱"
+                  type="tel"
+                  placeholder="Phone Number"
+                  autoComplete="tel"
+                  inputMode="numeric"
+                  {...sellerForm.getFieldProps("phone")}
+                />
 
                 <button
+                  type="submit"
                   className="create-account-btn"
-                  onClick={handleSellerAccount}
                 >
                   Create Seller Account →
                 </button>
 
-              </div>
+              </form>
 
             )}
 

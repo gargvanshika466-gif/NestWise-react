@@ -1,17 +1,32 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
+import { PROPERTY_STATUSES, getPropertyImages } from "./sellerHelpers";
 import "./PublishProperty.css";
+
+const PROPERTY_TYPE_OPTIONS = ["Apartment", "House", "Villa", "PG", "Studio"];
+
+const AMENITY_CHOICES = [
+  "Gym",
+  "Parking",
+  "Security",
+  "Lift",
+  "Wi-Fi",
+  "AC",
+  "Power Backup",
+  "Balcony",
+];
 
 const INITIAL_FORM = {
   title: "",
   type: "",
-  listingType: "rent",   // "rent" | "sale"
+  listingType: "rent", // "rent" | "sale"
   rent: "",
   salePrice: "",
   securityDeposit: "",
   description: "",
   image: "",
+  images: [],
   city: "",
   location: "",
   address: "",
@@ -21,24 +36,35 @@ const INITIAL_FORM = {
   area: "",
   furnishing: "",
   floor: "",
+  amenities: [],
+  status: "Published",
 };
+
+function buildInitialState(editData) {
+  if (!editData) return INITIAL_FORM;
+  const existingImages = getPropertyImages(editData);
+  return {
+    ...INITIAL_FORM,
+    ...editData,
+    images: existingImages,
+    image: existingImages[0] || "",
+    amenities: Array.isArray(editData.amenities) ? editData.amenities : [],
+    status: editData.status || "Published",
+  };
+}
 
 function PublishProperty({ editData = null, onEditDone = null }) {
   const navigate = useNavigate();
   const { addProperty, updateProperty } = useSeller();
 
-  const isEdit = !!editData;
+  const isEdit = Boolean(editData);
 
   const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState(
-    editData
-      ? { ...INITIAL_FORM, ...editData }
-      : INITIAL_FORM
-  );
-  const [imagePreview, setImagePreview] = useState(editData?.image || "");
+  const [formData, setFormData] = useState(() => buildInitialState(editData));
   const [errors, setErrors] = useState({});
 
   const isRent = formData.listingType === "rent";
+  const imagesList = Array.isArray(formData.images) ? formData.images : [];
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -53,30 +79,125 @@ function PublishProperty({ editData = null, onEditDone = null }) {
     setErrors((prev) => ({ ...prev, rent: "", salePrice: "" }));
   }
 
+  function toggleAmenity(amenity) {
+    setFormData((prev) => {
+      const current = Array.isArray(prev.amenities) ? prev.amenities : [];
+      const exists = current.includes(amenity);
+      return {
+        ...prev,
+        amenities: exists
+          ? current.filter((item) => item !== amenity)
+          : [...current, amenity],
+      };
+    });
+  }
+
   function handleImageChange(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result);
-      setFormData((prev) => ({ ...prev, image: reader.result }));
-    };
-    reader.readAsDataURL(file);
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const validFiles = files.filter((file) => file.type.startsWith("image/"));
+    if (validFiles.length === 0) {
+      setErrors((prev) => ({
+        ...prev,
+        image: "Please select valid image files (JPG, PNG, WEBP).",
+      }));
+      return;
+    }
+
+    Promise.all(
+      validFiles.slice(0, 6).map(
+        (file) =>
+          new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.readAsDataURL(file);
+          })
+      )
+    ).then((results) => {
+      const cleanResults = results.filter(Boolean);
+      setFormData((prev) => {
+        const merged = [...(prev.images || []), ...cleanResults].slice(0, 6);
+        return {
+          ...prev,
+          images: merged,
+          image: merged[0] || "",
+        };
+      });
+      setErrors((prev) => ({ ...prev, image: "" }));
+    });
+
+    e.target.value = "";
+  }
+
+  function handleRemoveImage(indexToRemove) {
+    setFormData((prev) => {
+      const nextImages = (prev.images || []).filter(
+        (_, idx) => idx !== indexToRemove
+      );
+      return {
+        ...prev,
+        images: nextImages,
+        image: nextImages[0] || "",
+      };
+    });
   }
 
   function validateStep1() {
     const newErrors = {};
-    if (!formData.title.trim()) newErrors.title = "Property title is required.";
-    if (!formData.type) newErrors.type = "Property type is required.";
-    if (isRent && !formData.rent) newErrors.rent = "Monthly rent is required.";
-    if (!isRent && !formData.salePrice) newErrors.salePrice = "Sale price is required.";
+    const title = formData.title.trim();
+    if (!title) {
+      newErrors.title = "Property title is required.";
+    } else if (title.length < 3) {
+      newErrors.title = "Property title must be at least 3 characters.";
+    }
+
+    if (!formData.type) {
+      newErrors.type = "Property type is required.";
+    }
+
+    if (isRent) {
+      if (formData.rent === "" || formData.rent === null) {
+        newErrors.rent = "Monthly rent is required.";
+      } else if (Number(formData.rent) <= 0) {
+        newErrors.rent = "Monthly rent must be greater than zero.";
+      }
+      if (
+        formData.securityDeposit !== "" &&
+        Number(formData.securityDeposit) < 0
+      ) {
+        newErrors.securityDeposit = "Security deposit cannot be negative.";
+      }
+    } else {
+      if (formData.salePrice === "" || formData.salePrice === null) {
+        newErrors.salePrice = "Sale price is required.";
+      } else if (Number(formData.salePrice) <= 0) {
+        newErrors.salePrice = "Sale price must be greater than zero.";
+      }
+    }
+
     return newErrors;
   }
 
   function validateStep2() {
     const newErrors = {};
     if (!formData.city.trim()) newErrors.city = "City is required.";
-    if (!formData.location.trim()) newErrors.location = "Area / Locality is required.";
+    if (!formData.location.trim())
+      newErrors.location = "Area / Locality is required.";
+    return newErrors;
+  }
+
+  function validateStep3() {
+    const newErrors = {};
+    if (formData.bedrooms !== "" && Number(formData.bedrooms) < 0) {
+      newErrors.bedrooms = "Bedrooms cannot be negative.";
+    }
+    if (formData.bathrooms !== "" && Number(formData.bathrooms) < 0) {
+      newErrors.bathrooms = "Bathrooms cannot be negative.";
+    }
+    if (formData.area !== "" && Number(formData.area) <= 0) {
+      newErrors.area = "Area must be greater than zero.";
+    }
     return newErrors;
   }
 
@@ -98,6 +219,22 @@ function PublishProperty({ editData = null, onEditDone = null }) {
     setStep((s) => s - 1);
   }
 
+  function buildPayload(forcedStatus) {
+    const finalImages = Array.isArray(formData.images) ? formData.images : [];
+    return {
+      ...formData,
+      title: formData.title.trim(),
+      city: formData.city.trim(),
+      location: formData.location.trim(),
+      address: formData.address.trim(),
+      landmark: formData.landmark.trim(),
+      description: formData.description.trim(),
+      images: finalImages,
+      image: finalImages[0] || formData.image || "",
+      status: forcedStatus || formData.status || "Published",
+    };
+  }
+
   function handleSaveDraft() {
     const step1Errors = validateStep1();
     if (Object.keys(step1Errors).length > 0) {
@@ -106,11 +243,15 @@ function PublishProperty({ editData = null, onEditDone = null }) {
       return;
     }
 
+    const payload = buildPayload("Draft");
     if (isEdit) {
-      updateProperty(editData.id, { ...formData, status: "Draft" });
-      if (onEditDone) onEditDone();
+      updateProperty(editData.id, payload);
+      if (onEditDone) {
+        onEditDone();
+        return;
+      }
     } else {
-      addProperty({ ...formData, status: "Draft" });
+      addProperty(payload);
     }
     navigate("/seller/properties");
   }
@@ -118,19 +259,31 @@ function PublishProperty({ editData = null, onEditDone = null }) {
   function handlePublish() {
     const step1Errors = validateStep1();
     const step2Errors = validateStep2();
-    const allErrors = { ...step1Errors, ...step2Errors };
+    const step3Errors = validateStep3();
+    const allErrors = { ...step1Errors, ...step2Errors, ...step3Errors };
+
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors);
       if (Object.keys(step1Errors).length > 0) setStep(1);
       else if (Object.keys(step2Errors).length > 0) setStep(2);
+      else setStep(3);
       return;
     }
 
+    const targetStatus =
+      formData.status === "Pending" || formData.status === "Draft"
+        ? formData.status
+        : "Published";
+    const payload = buildPayload(targetStatus);
+
     if (isEdit) {
-      updateProperty(editData.id, { ...formData, status: "Published" });
-      if (onEditDone) onEditDone();
+      updateProperty(editData.id, payload);
+      if (onEditDone) {
+        onEditDone();
+        return;
+      }
     } else {
-      addProperty({ ...formData, status: "Published" });
+      addProperty(payload);
     }
     navigate("/seller/properties");
   }
@@ -146,27 +299,26 @@ function PublishProperty({ editData = null, onEditDone = null }) {
   const steps = [
     { num: 1, label: "Basic Information" },
     { num: 2, label: "Photos & Location" },
-    { num: 3, label: "Property Details" },
+    { num: 3, label: "Details & Amenities" },
   ];
 
   return (
     <section className="publish-property">
-
       <div className="publish-header">
         <h1>{isEdit ? "Edit Property" : "Publish Property"}</h1>
         <p>
           {isEdit
-            ? "Update your property details below."
-            : "Fill in your property details and publish your listing."}
+            ? "Update your property details, photos, and status below."
+            : "Fill in your property details across three quick steps to list on NestWise."}
         </p>
       </div>
-
 
       {/* Step Progress Indicator */}
       <div className="step-progress">
         {steps.map((s, idx) => (
           <div key={s.num} className="step-progress-item">
-            <div
+            <button
+              type="button"
               className={`step-circle ${
                 step === s.num
                   ? "step-active"
@@ -174,9 +326,13 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                   ? "step-done"
                   : ""
               }`}
+              onClick={() => {
+                if (s.num < step || isEdit) setStep(s.num);
+              }}
+              aria-current={step === s.num ? "step" : undefined}
             >
               {step > s.num ? "✓" : s.num}
-            </div>
+            </button>
             <span
               className={`step-label ${
                 step === s.num ? "step-label-active" : ""
@@ -185,22 +341,23 @@ function PublishProperty({ editData = null, onEditDone = null }) {
               {s.label}
             </span>
             {idx < steps.length - 1 && (
-              <div className={`step-line ${step > s.num ? "step-line-done" : ""}`} />
+              <div
+                className={`step-line ${step > s.num ? "step-line-done" : ""}`}
+              />
             )}
           </div>
         ))}
       </div>
-
 
       {/* ===== STEP 1: Basic Information ===== */}
       {step === 1 && (
         <div className="form-section">
           <h2>Basic Information</h2>
           <div className="form-grid">
-
             <div className="form-group full">
-              <label>Property Title *</label>
+              <label htmlFor="pp-title">Property Title *</label>
               <input
+                id="pp-title"
                 type="text"
                 name="title"
                 placeholder="e.g. Spacious 2BHK Apartment in Model Town"
@@ -208,22 +365,26 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 onChange={handleChange}
                 className={errors.title ? "input-error" : ""}
               />
-              {errors.title && <span className="field-error">{errors.title}</span>}
+              {errors.title && (
+                <span className="field-error">{errors.title}</span>
+              )}
             </div>
 
             <div className="form-group">
-              <label>Property Type *</label>
+              <label htmlFor="pp-type">Property Type *</label>
               <select
+                id="pp-type"
                 name="type"
                 value={formData.type}
                 onChange={handleChange}
                 className={errors.type ? "input-error" : ""}
               >
                 <option value="">Select Type</option>
-                <option value="Apartment">Apartment</option>
-                <option value="House">House</option>
-                <option value="PG">PG</option>
-                <option value="Studio">Studio</option>
+                {PROPERTY_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
               </select>
               {errors.type && <span className="field-error">{errors.type}</span>}
             </div>
@@ -234,14 +395,22 @@ function PublishProperty({ editData = null, onEditDone = null }) {
               <div className="listing-type-toggle">
                 <button
                   type="button"
-                  className={`listing-type-btn${formData.listingType === "rent" ? " listing-type-active" : ""}`}
+                  className={`listing-type-btn${
+                    formData.listingType === "rent"
+                      ? " listing-type-active"
+                      : ""
+                  }`}
                   onClick={() => handleListingTypeChange("rent")}
                 >
                   🏠 For Rent
                 </button>
                 <button
                   type="button"
-                  className={`listing-type-btn${formData.listingType === "sale" ? " listing-type-active listing-type-sale" : ""}`}
+                  className={`listing-type-btn${
+                    formData.listingType === "sale"
+                      ? " listing-type-active listing-type-sale"
+                      : ""
+                  }`}
                   onClick={() => handleListingTypeChange("sale")}
                 >
                   🏷️ For Sale
@@ -252,101 +421,142 @@ function PublishProperty({ editData = null, onEditDone = null }) {
             {/* Conditional Price Field */}
             {isRent ? (
               <div className="form-group">
-                <label>Monthly Rent (₹) *</label>
+                <label htmlFor="pp-rent">Monthly Rent (₹) *</label>
                 <input
+                  id="pp-rent"
                   type="number"
+                  min="1"
                   name="rent"
                   placeholder="e.g. 15000"
                   value={formData.rent}
                   onChange={handleChange}
                   className={errors.rent ? "input-error" : ""}
                 />
-                {errors.rent && <span className="field-error">{errors.rent}</span>}
+                {errors.rent && (
+                  <span className="field-error">{errors.rent}</span>
+                )}
               </div>
             ) : (
               <div className="form-group">
-                <label>Sale Price (₹) *</label>
+                <label htmlFor="pp-sale-price">Sale Price (₹) *</label>
                 <input
+                  id="pp-sale-price"
                   type="number"
+                  min="1"
                   name="salePrice"
                   placeholder="e.g. 8500000"
                   value={formData.salePrice}
                   onChange={handleChange}
                   className={errors.salePrice ? "input-error" : ""}
                 />
-                {errors.salePrice && <span className="field-error">{errors.salePrice}</span>}
+                {errors.salePrice && (
+                  <span className="field-error">{errors.salePrice}</span>
+                )}
               </div>
             )}
 
             {isRent && (
               <div className="form-group">
-                <label>Security Deposit (₹)</label>
+                <label htmlFor="pp-deposit">Security Deposit (₹)</label>
                 <input
+                  id="pp-deposit"
                   type="number"
+                  min="0"
                   name="securityDeposit"
                   placeholder="e.g. 30000"
                   value={formData.securityDeposit}
                   onChange={handleChange}
+                  className={errors.securityDeposit ? "input-error" : ""}
                 />
+                {errors.securityDeposit && (
+                  <span className="field-error">{errors.securityDeposit}</span>
+                )}
               </div>
             )}
 
             <div className="form-group full">
-              <label>Description</label>
+              <label htmlFor="pp-description">Description</label>
               <textarea
+                id="pp-description"
                 name="description"
                 rows="4"
-                placeholder="Describe your property — amenities, surroundings, highlights..."
+                placeholder="Describe your property — layout, natural light, nearby colleges/offices, highlights..."
                 value={formData.description}
                 onChange={handleChange}
               />
             </div>
-
           </div>
         </div>
       )}
-
 
       {/* ===== STEP 2: Photos & Location ===== */}
       {step === 2 && (
         <div className="form-section">
           <h2>Photos &amp; Location</h2>
           <div className="form-grid">
-
             <div className="form-group full">
-              <label>Property Image</label>
+              <label>Property Photos (Up to 6 images)</label>
               <div className="image-upload-area">
-                {imagePreview ? (
-                  <div className="image-preview-wrap">
-                    <img
-                      src={imagePreview}
-                      alt="Property Preview"
-                      className="image-preview"
-                    />
-                    <label className="change-image-btn" htmlFor="property-image-input">
-                      🔄 Change Image
-                    </label>
+                {imagesList.length > 0 && (
+                  <div className="uploaded-gallery-grid">
+                    {imagesList.map((src, idx) => (
+                      <div className="uploaded-thumb-card" key={`${src.slice(0, 20)}-${idx}`}>
+                        <img
+                          src={src}
+                          alt={`Property upload ${idx + 1}`}
+                          className="uploaded-thumb-img"
+                        />
+                        {idx === 0 && (
+                          <span className="cover-badge">Cover</span>
+                        )}
+                        <button
+                          type="button"
+                          className="remove-image-btn"
+                          onClick={() => handleRemoveImage(idx)}
+                          aria-label={`Remove image ${idx + 1}`}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                ) : (
-                  <label className="image-upload-placeholder" htmlFor="property-image-input">
-                    <span className="upload-icon">📷</span>
-                    <span>Click to upload a property image</span>
-                    <span className="upload-hint">JPG, PNG, WEBP supported</span>
+                )}
+
+                {imagesList.length < 6 && (
+                  <label
+                    className="image-upload-placeholder"
+                    htmlFor="property-image-input"
+                  >
+                    <span className="upload-icon" aria-hidden="true">📷</span>
+                    <span>
+                      {imagesList.length > 0
+                        ? "Add more property photos"
+                        : "Click to upload property photos"}
+                    </span>
+                    <span className="upload-hint">
+                      JPG, PNG, WEBP supported · First photo is used as thumbnail
+                    </span>
                   </label>
                 )}
+
                 <input
                   id="property-image-input"
                   type="file"
                   accept="image/*"
+                  multiple
                   onChange={handleImageChange}
                   style={{ display: "none" }}
                 />
+                {errors.image && (
+                  <span className="field-error">{errors.image}</span>
+                )}
               </div>
             </div>
 
             <div className="form-group">
-              <label>City *</label>
+              <label htmlFor="pp-city">City *</label>
               <input
+                id="pp-city"
                 type="text"
                 name="city"
                 placeholder="e.g. Ludhiana"
@@ -354,12 +564,15 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 onChange={handleChange}
                 className={errors.city ? "input-error" : ""}
               />
-              {errors.city && <span className="field-error">{errors.city}</span>}
+              {errors.city && (
+                <span className="field-error">{errors.city}</span>
+              )}
             </div>
 
             <div className="form-group">
-              <label>Area / Locality *</label>
+              <label htmlFor="pp-location">Area / Locality *</label>
               <input
+                id="pp-location"
                 type="text"
                 name="location"
                 placeholder="e.g. Model Town"
@@ -367,23 +580,27 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 onChange={handleChange}
                 className={errors.location ? "input-error" : ""}
               />
-              {errors.location && <span className="field-error">{errors.location}</span>}
+              {errors.location && (
+                <span className="field-error">{errors.location}</span>
+              )}
             </div>
 
             <div className="form-group full">
-              <label>Full Address</label>
+              <label htmlFor="pp-address">Full Address</label>
               <input
+                id="pp-address"
                 type="text"
                 name="address"
-                placeholder="Street, House No., etc."
+                placeholder="Street, House / Flat No., Sector..."
                 value={formData.address}
                 onChange={handleChange}
               />
             </div>
 
             <div className="form-group full">
-              <label>Nearby Landmark</label>
+              <label htmlFor="pp-landmark">Nearby Landmark</label>
               <input
+                id="pp-landmark"
                 type="text"
                 name="landmark"
                 placeholder="e.g. Near Civil Hospital"
@@ -391,54 +608,68 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 onChange={handleChange}
               />
             </div>
-
           </div>
         </div>
       )}
 
-
-      {/* ===== STEP 3: Property Details ===== */}
+      {/* ===== STEP 3: Property Details & Amenities ===== */}
       {step === 3 && (
         <div className="form-section">
-          <h2>Property Details</h2>
+          <h2>Property Details &amp; Amenities</h2>
           <div className="form-grid">
-
             <div className="form-group">
-              <label>Bedrooms</label>
+              <label htmlFor="pp-bedrooms">Bedrooms</label>
               <input
+                id="pp-bedrooms"
                 type="number"
+                min="0"
                 name="bedrooms"
                 placeholder="e.g. 2"
                 value={formData.bedrooms}
                 onChange={handleChange}
+                className={errors.bedrooms ? "input-error" : ""}
               />
+              {errors.bedrooms && (
+                <span className="field-error">{errors.bedrooms}</span>
+              )}
             </div>
 
             <div className="form-group">
-              <label>Bathrooms</label>
+              <label htmlFor="pp-bathrooms">Bathrooms</label>
               <input
+                id="pp-bathrooms"
                 type="number"
+                min="0"
                 name="bathrooms"
                 placeholder="e.g. 2"
                 value={formData.bathrooms}
                 onChange={handleChange}
+                className={errors.bathrooms ? "input-error" : ""}
               />
+              {errors.bathrooms && (
+                <span className="field-error">{errors.bathrooms}</span>
+              )}
             </div>
 
             <div className="form-group">
-              <label>Area (sq.ft)</label>
+              <label htmlFor="pp-area">Area (sq.ft)</label>
               <input
+                id="pp-area"
                 type="number"
+                min="1"
                 name="area"
                 placeholder="e.g. 1200"
                 value={formData.area}
                 onChange={handleChange}
+                className={errors.area ? "input-error" : ""}
               />
+              {errors.area && <span className="field-error">{errors.area}</span>}
             </div>
 
             <div className="form-group">
-              <label>Floor</label>
+              <label htmlFor="pp-floor">Floor</label>
               <input
+                id="pp-floor"
                 type="text"
                 name="floor"
                 placeholder="e.g. 3rd Floor"
@@ -447,9 +678,10 @@ function PublishProperty({ editData = null, onEditDone = null }) {
               />
             </div>
 
-            <div className="form-group full">
-              <label>Furnishing</label>
+            <div className="form-group">
+              <label htmlFor="pp-furnishing">Furnishing</label>
               <select
+                id="pp-furnishing"
                 name="furnishing"
                 value={formData.furnishing}
                 onChange={handleChange}
@@ -461,40 +693,63 @@ function PublishProperty({ editData = null, onEditDone = null }) {
               </select>
             </div>
 
+            <div className="form-group">
+              <label htmlFor="pp-status">Listing Status</label>
+              <select
+                id="pp-status"
+                name="status"
+                value={formData.status}
+                onChange={handleChange}
+              >
+                {PROPERTY_STATUSES.map((statusOption) => (
+                  <option key={statusOption} value={statusOption}>
+                    {statusOption}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group full">
+              <label>Amenities</label>
+              <div className="amenities-picker">
+                {AMENITY_CHOICES.map((amenity) => {
+                  const selected = (formData.amenities || []).includes(amenity);
+                  return (
+                    <button
+                      type="button"
+                      key={amenity}
+                      className={`amenity-toggle-btn${
+                        selected ? " is-selected" : ""
+                      }`}
+                      onClick={() => toggleAmenity(amenity)}
+                      aria-pressed={selected}
+                    >
+                      {selected ? "✓ " : "+ "}
+                      {amenity}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-
       {/* Navigation Buttons */}
       <div className="form-actions">
-
-        <button
-          type="button"
-          className="btn-cancel"
-          onClick={handleCancel}
-        >
+        <button type="button" className="btn-cancel" onClick={handleCancel}>
           {isEdit ? "← Cancel" : "Cancel"}
         </button>
 
         <div className="form-actions-right">
-
           {step > 1 && (
-            <button
-              type="button"
-              className="btn-back"
-              onClick={handleBack}
-            >
+            <button type="button" className="btn-back" onClick={handleBack}>
               ← Back
             </button>
           )}
 
           {step < 3 && (
-            <button
-              type="button"
-              className="btn-next"
-              onClick={handleNext}
-            >
+            <button type="button" className="btn-next" onClick={handleNext}>
               Next →
             </button>
           )}
@@ -506,7 +761,7 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 className="btn-draft"
                 onClick={handleSaveDraft}
               >
-                💾 Save as Draft
+                Save as Draft
               </button>
 
               <button
@@ -514,15 +769,12 @@ function PublishProperty({ editData = null, onEditDone = null }) {
                 className="btn-publish"
                 onClick={handlePublish}
               >
-                🚀 {isEdit ? "Save Changes" : "Publish Property"}
+                {isEdit ? "Save Changes" : "Publish Property"}
               </button>
             </>
           )}
-
         </div>
-
       </div>
-
     </section>
   );
 }

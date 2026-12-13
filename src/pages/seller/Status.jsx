@@ -1,117 +1,196 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
+import {
+  PROPERTY_PLACEHOLDER_IMAGE,
+  PROPERTY_STATUSES,
+  formatPropertyLocation,
+  formatPropertyPrice,
+  getPropertyImages,
+  getStatusSlug,
+} from "./sellerHelpers";
 import "./Status.css";
 
-const PLACEHOLDER_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' fill='%23f0eaff'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='30' fill='%23c4b5e8'%3E🏠%3C/text%3E%3C/svg%3E";
+const FILTER_OPTIONS = ["All", ...PROPERTY_STATUSES];
 
 function Status() {
-  const { properties } = useSeller();
+  const navigate = useNavigate();
+  const { properties, updateProperty } = useSeller();
   const [filter, setFilter] = useState("All");
+
+  const counts = {
+    All: properties.length,
+    Published: properties.filter((p) => (p.status || "Draft") === "Published").length,
+    Pending: properties.filter((p) => (p.status || "Draft") === "Pending").length,
+    Draft: properties.filter((p) => (p.status || "Draft") === "Draft").length,
+  };
 
   const filteredProperties =
     filter === "All"
       ? properties
-      : properties.filter((property) => property.status === filter);
+      : properties.filter((property) => (property.status || "Draft") === filter);
 
   return (
     <section className="property-status-page">
-
       <div className="status-header">
-        <h1>Property Status</h1>
-        <p>Track the status of your listed properties.</p>
-      </div>
+        <div>
+          <h1>Property Status</h1>
+          <p>Track and update the publishing status of your listed properties.</p>
+        </div>
 
+        <button
+          type="button"
+          className="status-publish-cta"
+          onClick={() => navigate("/seller/publish")}
+        >
+          + Publish Property
+        </button>
+      </div>
 
       {/* Status Summary */}
       <div className="status-summary">
+        <button
+          type="button"
+          className={`status-summary-card${filter === "All" ? " is-selected" : ""}`}
+          onClick={() => setFilter("All")}
+        >
+          <h3>All Properties</h3>
+          <p>{counts.All}</p>
+        </button>
 
-        <div className="status-summary-card">
-          <h3>All</h3>
-          <p>{properties.length}</p>
-        </div>
-
-        <div className="status-summary-card status-s-published">
+        <button
+          type="button"
+          className={`status-summary-card status-s-published${
+            filter === "Published" ? " is-selected" : ""
+          }`}
+          onClick={() => setFilter("Published")}
+        >
           <h3>Published</h3>
-          <p>{properties.filter((p) => p.status === "Published").length}</p>
-        </div>
+          <p>{counts.Published}</p>
+        </button>
 
-        <div className="status-summary-card status-s-pending">
+        <button
+          type="button"
+          className={`status-summary-card status-s-pending${
+            filter === "Pending" ? " is-selected" : ""
+          }`}
+          onClick={() => setFilter("Pending")}
+        >
           <h3>Pending</h3>
-          <p>{properties.filter((p) => p.status === "Pending").length}</p>
-        </div>
+          <p>{counts.Pending}</p>
+        </button>
 
-        <div className="status-summary-card status-s-draft">
+        <button
+          type="button"
+          className={`status-summary-card status-s-draft${
+            filter === "Draft" ? " is-selected" : ""
+          }`}
+          onClick={() => setFilter("Draft")}
+        >
           <h3>Draft</h3>
-          <p>{properties.filter((p) => p.status === "Draft").length}</p>
-        </div>
-
+          <p>{counts.Draft}</p>
+        </button>
       </div>
 
-
       {/* Filters */}
-      <div className="status-filters">
-        {["All", "Published", "Pending", "Draft"].map((status) => (
+      <div className="status-filters" role="group" aria-label="Filter by status">
+        {FILTER_OPTIONS.map((statusOption) => (
           <button
-            key={status}
-            className={filter === status ? "filter-button active" : "filter-button"}
-            onClick={() => setFilter(status)}
+            type="button"
+            key={statusOption}
+            className={
+              filter === statusOption ? "filter-button active" : "filter-button"
+            }
+            onClick={() => setFilter(statusOption)}
           >
-            {status}
+            {statusOption} ({counts[statusOption]})
           </button>
         ))}
       </div>
 
-
       {/* Property List */}
       <div className="status-property-list">
-
         {filteredProperties.length === 0 ? (
-
           <div className="no-status-properties">
             <h2>No Properties Found</h2>
-            <p>There are no properties in this status.</p>
+            <p>
+              {properties.length === 0
+                ? "You have not added any properties yet."
+                : `There are currently no properties marked as ${filter}.`}
+            </p>
           </div>
-
         ) : (
+          filteredProperties.map((property) => {
+            const thumb =
+              getPropertyImages(property)[0] || PROPERTY_PLACEHOLDER_IMAGE;
+            const currentStatus = property.status || "Draft";
+            const statusSlug = getStatusSlug(currentStatus);
 
-          filteredProperties.map((property) => (
+            return (
+              <div className="status-property-card" key={property.id}>
+                <div
+                  className="status-card-img"
+                  onClick={() => navigate(`/seller/properties/${property.id}`)}
+                >
+                  <img
+                    src={thumb}
+                    alt={property.title || "Property"}
+                    onError={(e) => {
+                      e.target.src = PROPERTY_PLACEHOLDER_IMAGE;
+                    }}
+                  />
+                </div>
 
-            <div className="status-property-card" key={property.id}>
+                <div className="status-card-info">
+                  <button
+                    type="button"
+                    className="status-card-title"
+                    onClick={() => navigate(`/seller/properties/${property.id}`)}
+                  >
+                    {property.title || "Untitled Property"}
+                  </button>
+                  <p>
+                    📍 {formatPropertyLocation(property)}
+                    {property.type ? ` · ${property.type}` : ""}
+                  </p>
+                  <p className="status-card-price">
+                    {formatPropertyPrice(property)}
+                  </p>
+                </div>
 
-              <div className="status-card-img">
-                <img
-                  src={property.image || PLACEHOLDER_IMAGE}
-                  alt={property.title}
-                  onError={(e) => { e.target.src = PLACEHOLDER_IMAGE; }}
-                />
+                <div className="status-card-right">
+                  <span className={`status-label ${statusSlug}`}>
+                    {currentStatus}
+                  </span>
+
+                  <select
+                    className="status-inline-select"
+                    aria-label={`Change status for ${property.title || "property"}`}
+                    value={currentStatus}
+                    onChange={(e) =>
+                      updateProperty(property.id, { status: e.target.value })
+                    }
+                  >
+                    {PROPERTY_STATUSES.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    className="status-view-btn"
+                    onClick={() => navigate(`/seller/properties/${property.id}`)}
+                  >
+                    View
+                  </button>
+                </div>
               </div>
-
-              <div className="status-card-info">
-                <h2>{property.title}</h2>
-                <p>
-                  📍 {[property.location, property.city].filter(Boolean).join(", ")}
-                </p>
-                <p>₹{
-                  property.listingType === "sale"
-                    ? `${Number(property.salePrice).toLocaleString("en-IN")} (Sale)`
-                    : `${Number(property.rent).toLocaleString("en-IN")} / month`
-                }</p>
-              </div>
-
-              <span
-                className={`status-label ${property.status ? property.status.toLowerCase() : ""}`}
-              >
-                {property.status}
-              </span>
-
-            </div>
-
-          ))
-
+            );
+          })
         )}
-
       </div>
-
     </section>
   );
 }

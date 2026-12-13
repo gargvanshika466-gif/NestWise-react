@@ -12,9 +12,14 @@ function EditProperty() {
   if (!property) {
     return (
       <section style={{ padding: "40px", textAlign: "center" }}>
-        <h2 style={{ color: "#4A3428", fontFamily: "'Fraunces', Georgia, serif" }}>Property Not Found</h2>
-        <p style={{ color: "#756A63" }}>This property does not exist.</p>
+        <h2 style={{ color: "#4A3428", fontFamily: "'Fraunces', Georgia, serif" }}>
+          Property Not Found
+        </h2>
+        <p style={{ color: "#756A63" }}>
+          This property does not exist or may have been deleted.
+        </p>
         <button
+          type="button"
           onClick={() => navigate("/seller/properties")}
           style={{
             marginTop: "16px",
@@ -22,7 +27,7 @@ function EditProperty() {
             background: "#B85C38",
             color: "#FFFDFC",
             border: "none",
-            borderRadius: "8px",
+            borderRadius: "9px",
             cursor: "pointer",
             fontFamily: "inherit",
             fontSize: "14px",
@@ -37,8 +42,9 @@ function EditProperty() {
 
   return (
     <PublishProperty
+      key={property.id}
       editData={property}
-      onEditDone={() => navigate("/seller/properties")}
+      onEditDone={() => navigate(`/seller/properties/${property.id}`)}
     />
   );
 }

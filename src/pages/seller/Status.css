@@ -1,8 +1,6 @@
 /* ==========================================================
    NESTWISE PROPERTY STATUS (Seller)
-   Warm Real-Estate Design System:
-   - Cards: Warm white (#FFFDFC) with beige borders (#E4D8CC)
-   - Status indicators: Sage (#71856A), Terracotta (#B85C38), Lavender (#8E7DBE)
+   Warm Real-Estate Design System
 ========================================================== */
 
 .property-status-page {
@@ -12,7 +10,12 @@
 
 /* Header */
 .status-header {
-  margin-bottom: 28px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
 }
 
 .status-header h1 {
@@ -30,6 +33,25 @@
   font-size: 14.5px;
 }
 
+.status-publish-cta {
+  border: none;
+  padding: 11px 20px;
+  border-radius: 9px;
+  background: #B85C38;
+  color: #FFFDFC;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 3px 10px rgba(184, 92, 56, 0.24);
+}
+
+.status-publish-cta:hover {
+  background: #8F432B;
+  transform: translateY(-1px);
+}
+
 /* ===========================
    SUMMARY CARDS
 =========================== */
@@ -38,17 +60,20 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 16px;
-  margin-bottom: 26px;
+  margin-bottom: 22px;
 }
 
 .status-summary-card {
   background: #FFFDFC;
-  padding: 20px;
+  padding: 18px 20px;
   border-radius: 14px;
   border: 1px solid #E4D8CC;
+  border-top: 4px solid #B85C38;
   box-shadow: 0 4px 14px rgba(74, 52, 40, 0.05);
-  border-left: 4px solid #8E7DBE;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .status-summary-card:hover {
@@ -56,46 +81,48 @@
   box-shadow: 0 8px 20px rgba(74, 52, 40, 0.09);
 }
 
+.status-summary-card.is-selected {
+  background: #FAF6F0;
+  border-color: #B85C38;
+}
+
 .status-summary-card.status-s-published {
-  border-left-color: #71856A;
+  border-top-color: #71856A;
 }
 
 .status-summary-card.status-s-pending {
-  border-left-color: #B85C38;
+  border-top-color: #C77D32;
 }
 
 .status-summary-card.status-s-draft {
-  border-left-color: #8E7DBE;
+  border-top-color: #8A796D;
 }
 
 .status-summary-card h3 {
   margin: 0 0 6px;
   color: #756A63;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
   font-family: 'Inter', sans-serif;
 }
 
 .status-summary-card p {
   margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-  color: #8E7DBE;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 32px;
+  font-weight: 700;
+  color: #4A3428;
   letter-spacing: -0.5px;
 }
 
 .status-s-published p {
-  color: #71856A;
+  color: #52634E;
 }
 
 .status-s-pending p {
   color: #B85C38;
-}
-
-.status-s-draft p {
-  color: #8E7DBE;
 }
 
 /* ===========================
@@ -104,35 +131,35 @@
 
 .status-filters {
   display: flex;
-  gap: 10px;
-  margin-bottom: 22px;
+  gap: 8px;
+  margin-bottom: 20px;
   flex-wrap: wrap;
 }
 
 .filter-button {
   border: 1px solid #E4D8CC;
   background: #FFFDFC;
-  padding: 9px 18px;
-  border-radius: 8px;
+  padding: 9px 16px;
+  border-radius: 9px;
   cursor: pointer;
   color: #756A63;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   font-family: inherit;
   transition: all 0.2s ease;
 }
 
 .filter-button:hover {
-  border-color: #8E7DBE;
-  color: #6F6199;
-  background: #FAF6F0;
+  border-color: #B85C38;
+  color: #4A3428;
+  background: #F1E7DA;
 }
 
 .filter-button.active {
-  background: #8E7DBE;
-  color: #FFFFFF;
-  border-color: #8E7DBE;
-  box-shadow: 0 2px 8px rgba(142, 125, 190, 0.25);
+  background: #B85C38;
+  color: #FFFDFC;
+  border-color: #B85C38;
+  box-shadow: 0 2px 8px rgba(184, 92, 56, 0.24);
 }
 
 /* ===========================
@@ -142,7 +169,7 @@
 .status-property-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .status-property-card {
@@ -150,27 +177,27 @@
   align-items: center;
   gap: 16px;
   background: #FFFDFC;
-  padding: 16px 20px;
+  padding: 15px 18px;
   border-radius: 14px;
   box-shadow: 0 4px 14px rgba(74, 52, 40, 0.05);
   border: 1px solid #E4D8CC;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .status-property-card:hover {
   border-color: #B85C38;
-  transform: translateX(3px);
-  box-shadow: 0 6px 20px rgba(74, 52, 40, 0.09);
+  box-shadow: 0 6px 20px rgba(74, 52, 40, 0.08);
 }
 
 .status-card-img {
-  width: 70px;
-  height: 70px;
+  width: 72px;
+  height: 58px;
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
   background: #F1E7DA;
   border: 1px solid #E4D8CC;
+  cursor: pointer;
 }
 
 .status-card-img img {
@@ -182,32 +209,55 @@
 
 .status-card-info {
   flex: 1;
+  min-width: 0;
 }
 
-.status-property-card h2 {
+.status-card-title {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   color: #4A3428;
   font-family: 'Inter', sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.status-card-title:hover {
+  color: #B85C38;
+  text-decoration: underline;
 }
 
 .status-property-card p {
-  margin: 3px 0;
+  margin: 2px 0;
   color: #756A63;
-  font-size: 13.5px;
+  font-size: 13px;
+}
+
+.status-card-price {
+  color: #B85C38 !important;
+  font-weight: 700;
+}
+
+.status-card-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 /* Status Labels */
 .status-label {
-  padding: 5px 14px;
-  border-radius: 100px;
+  padding: 4px 12px;
+  border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   white-space: nowrap;
-  flex-shrink: 0;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 .status-label.published {
@@ -223,15 +273,48 @@
 }
 
 .status-label.draft {
-  background: #EAE5F5;
-  color: #6F6199;
-  border: 1px solid #D6CEEC;
+  background: #F1E7DA;
+  color: #5E4E45;
+  border: 1px solid #E4D8CC;
+}
+
+.status-inline-select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #E4D8CC;
+  background: #FAF6F0;
+  color: #4A3428;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.status-inline-select:focus {
+  border-color: #B85C38;
+}
+
+.status-view-btn {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #E4D8CC;
+  background: #F1E7DA;
+  color: #4A3428;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.status-view-btn:hover {
+  background: #E8D4C4;
 }
 
 /* Empty */
 .no-status-properties {
   background: #FFFDFC;
-  padding: 50px;
+  padding: 50px 24px;
   text-align: center;
   border-radius: 16px;
   border: 1px solid #E4D8CC;
@@ -239,7 +322,7 @@
 }
 
 .no-status-properties h2 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-family: 'Fraunces', Georgia, serif;
   color: #4A3428;
   font-size: 22px;
@@ -261,17 +344,22 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
+  .status-property-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .status-card-right {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px) {
   .status-summary {
     grid-template-columns: 1fr 1fr;
     gap: 12px;
-  }
-
-  .status-filters {
-    flex-wrap: wrap;
-  }
-
-  .status-property-card {
-    flex-wrap: wrap;
   }
 }
