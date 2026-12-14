@@ -2,22 +2,22 @@ import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 
-import BuyerDetails from "../components/BuyerDetails";
-import FormInput from "../components/FormInput";
-import PreferenceOptions from "../components/PreferenceOptions";
-import Amenities from "../components/Amenities";
-import PreferenceSummary from "../components/PreferenceSummary";
+import BuyerDetails from "../../components/BuyerDetails";
+import FormInput from "../../components/FormInput";
+import PreferenceOptions from "../../components/PreferenceOptions";
+import Amenities from "../../components/Amenities";
+import PreferenceSummary from "../../components/PreferenceSummary";
 
-import useBuyerPreferences from "../hooks/useBuyerPreferences";
-import { preferencesToParams, useBuyer } from "../context/BuyerContext";
-import { fetchProperties } from "../store/buyerStore";
+import useBuyerPreferences from "../../hooks/useBuyerPreferences";
+import { preferencesToParams, useBuyer } from "../../context/BuyerContext";
+import { fetchProperties } from "../../store/buyerStore";
 
 import {
   PROPERTY_TYPES,
   BHK_OPTIONS,
   FURNISHING_OPTIONS,
   AMENITY_OPTIONS
-} from "../store/propertiesApi";
+} from "../../store/propertiesApi";
 
 
 /* =========================================================

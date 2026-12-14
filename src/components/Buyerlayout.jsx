@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import "../pages/results.css";
+import "../pages/buyer/results.css";
 import { selectSavedProperties } from "../store/buyerStore";
 import { useBuyer } from "../context/BuyerContext";
 

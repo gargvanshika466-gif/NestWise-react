@@ -7,14 +7,14 @@ import {
   selectProperties,
   selectSavedProperties,
   toggleFavorite,
-} from "../store/buyerStore";
+} from "../../store/buyerStore";
 import {
   FALLBACK_PROPERTY_IMAGE,
   PROPERTY_TYPES,
   formatListingPrice,
-} from "../store/sharedProperties";
-import { preferencesToParams } from "../context/BuyerContext";
-import { useSeller } from "../Content/SellerContext";
+} from "../../store/sharedProperties";
+import { preferencesToParams } from "../../context/BuyerContext";
+import { useSeller } from "../../Content/SellerContext";
 import "./home.css";
 
 const BUDGET_OPTIONS = [

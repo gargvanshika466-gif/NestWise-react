@@ -10,20 +10,20 @@ import { useDispatch, useSelector } from "react-redux";
 
 import "./results.css";
 
-import FormInput from "../components/FormInput";
-import useDebounce from "../hooks/useDebounce";
-import useForm, { todayISO, validators, validateBudget } from "../hooks/useForm";
-import { useToast } from "../context/ToastContext";
-import { fetchCityWeatherApi } from "../store/propertiesApi";
+import FormInput from "../../components/FormInput";
+import useDebounce from "../../hooks/useDebounce";
+import useForm, { todayISO, validators, validateBudget } from "../../hooks/useForm";
+import { useToast } from "../../context/ToastContext";
+import { fetchCityWeatherApi } from "../../store/propertiesApi";
 
 import {
   initialPreferences,
   paramsToPreferences,
   preferencesToParams,
   useBuyer,
-} from "../context/BuyerContext";
+} from "../../context/BuyerContext";
 
-import { useSeller } from "../Content/SellerContext";
+import { useSeller } from "../../Content/SellerContext";
 
 import {
   clearFavorites,
@@ -35,7 +35,7 @@ import {
   selectSavedProperties,
   selectSavedSummary,
   toggleFavorite,
-} from "../store/buyerStore";
+} from "../../store/buyerStore";
 
 import {
   AMENITY_OPTIONS,
@@ -45,7 +45,7 @@ import {
   PROPERTY_TYPES,
   formatListingPrice,
   formatPrice,
-} from "../store/sharedProperties";
+} from "../../store/sharedProperties";
 
 const MAX_SEARCH_BUDGET = 500000000;
 const SORT_OPTIONS = ["recommended", "low", "high"];
