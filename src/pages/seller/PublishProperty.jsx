@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
+import { useToast } from "../../context/ToastContext";
 import { AMENITY_OPTIONS, PROPERTY_TYPES } from "../../store/sharedProperties";
 import { PROPERTY_STATUSES, getPropertyImages } from "./sellerHelpers";
 import "./PublishProperty.css";
@@ -55,6 +56,7 @@ function readFileAsDataURL(file) {
 function PublishProperty({ editData = null, onEditDone = null }) {
   const navigate = useNavigate();
   const { addProperty, updateProperty } = useSeller();
+  const { showToast } = useToast();
 
   const isEdit = Boolean(editData);
 
@@ -244,12 +246,14 @@ function PublishProperty({ editData = null, onEditDone = null }) {
     const payload = buildPropertyPayload("Draft");
     if (isEdit) {
       updateProperty(editData.id, payload);
+      showToast(`Saved "${payload.title}" as Draft`, "warning");
       if (onEditDone) {
         onEditDone();
         return;
       }
     } else {
       addProperty(payload);
+      showToast(`Saved "${payload.title}" as Draft`, "warning");
     }
     navigate("/seller/properties");
   }
@@ -276,12 +280,14 @@ function PublishProperty({ editData = null, onEditDone = null }) {
     const payload = buildPropertyPayload(targetStatus);
     if (isEdit) {
       updateProperty(editData.id, payload);
+      showToast(`Updated "${payload.title}"`);
       if (onEditDone) {
         onEditDone();
         return;
       }
     } else {
       addProperty(payload);
+      showToast(`Published "${payload.title}"!`);
     }
     navigate("/seller/properties");
   }

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useSeller } from "../../Content/SellerContext";
@@ -122,8 +123,14 @@ function Dashboard() {
     publishRate = Math.round((publishedProperties / totalProperties) * 100);
   }
 
-  const avgMonthlyRent = calculateAverageRent(properties);
-  const recentActivity = buildRecentActivity(properties, enquiries, visitRequests);
+  const avgMonthlyRent = useMemo(
+    () => calculateAverageRent(properties),
+    [properties]
+  );
+  const recentActivity = useMemo(
+    () => buildRecentActivity(properties, enquiries, visitRequests),
+    [properties, enquiries, visitRequests]
+  );
 
   function getPercentage(count) {
     if (totalProperties === 0) {

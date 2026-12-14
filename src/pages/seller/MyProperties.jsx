@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSeller } from "../../Content/SellerContext";
+import { useToast } from "../../context/ToastContext";
+import useDebounce from "../../hooks/useDebounce";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import {
   PROPERTY_PLACEHOLDER_IMAGE,
@@ -12,34 +14,51 @@ import {
 import "./MyProperties.css";
 
 const FILTERS = ["All", "Published", "Pending", "Draft"];
+const PAGE_SIZE = 8;
 
 function MyProperties() {
   const navigate = useNavigate();
   const { properties, deleteProperty } = useSeller();
+  const { showToast } = useToast();
 
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
+  const [currentPage, setCurrentPage] = useState(1);
   const [propertyToDelete, setPropertyToDelete] = useState(null);
 
-  const filtered = properties.filter((p) => {
-    const statusValue = p.status || "Draft";
-    const matchFilter = activeFilter === "All" || statusValue === activeFilter;
+  const debouncedSearch = useDebounce(search, 250);
+  const activeQuery = search === "" ? "" : debouncedSearch;
 
-    const q = search.trim().toLowerCase();
-    const matchSearch =
-      !q ||
-      (p.title && p.title.toLowerCase().includes(q)) ||
-      (p.type && p.type.toLowerCase().includes(q)) ||
-      (p.location && p.location.toLowerCase().includes(q)) ||
-      (p.city && p.city.toLowerCase().includes(q));
+  const filtered = useMemo(() => {
+    const q = activeQuery.trim().toLowerCase();
+    return properties.filter((p) => {
+      const statusValue = p.status || "Draft";
+      const matchFilter = activeFilter === "All" || statusValue === activeFilter;
 
-    return matchFilter && matchSearch;
-  });
+      const matchSearch =
+        !q ||
+        (p.title && p.title.toLowerCase().includes(q)) ||
+        (p.type && p.type.toLowerCase().includes(q)) ||
+        (p.location && p.location.toLowerCase().includes(q)) ||
+        (p.city && p.city.toLowerCase().includes(q));
+
+      return matchFilter && matchSearch;
+    });
+  }, [properties, activeFilter, activeQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProperties = filtered.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
 
   function confirmDelete() {
     if (!propertyToDelete) return;
+    const deletedTitle = propertyToDelete.title || "Property";
     deleteProperty(propertyToDelete.id);
     setPropertyToDelete(null);
+    showToast(`Deleted "${deletedTitle}"`, "warning");
   }
 
   return (
@@ -69,14 +88,20 @@ function MyProperties() {
             className="properties-search"
             placeholder="Search by property name, type, locality, or city..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
             aria-label="Search properties"
           />
           {search && (
             <button
               type="button"
               className="search-clear"
-              onClick={() => setSearch("")}
+              onClick={() => {
+                setSearch("");
+                setCurrentPage(1);
+              }}
               aria-label="Clear search"
             >
               ✕
@@ -97,7 +122,10 @@ function MyProperties() {
                 className={`filter-pill ${
                   activeFilter === f ? "filter-pill-active" : ""
                 }`}
-                onClick={() => setActiveFilter(f)}
+                onClick={() => {
+                  setActiveFilter(f);
+                  setCurrentPage(1);
+                }}
               >
                 {f} ({count})
               </button>
@@ -146,7 +174,7 @@ function MyProperties() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((property) => {
+                {paginatedProperties.map((property) => {
                   const thumb =
                     getPropertyImages(property)[0] || PROPERTY_PLACEHOLDER_IMAGE;
                   const statusLabel = property.status || "Draft";
@@ -250,6 +278,32 @@ function MyProperties() {
               </tbody>
             </table>
           </div>
+
+          {totalPages > 1 && (
+            <nav className="table-pagination" aria-label="Property list pagination">
+              <span className="table-pagination-info">
+                Page {safePage} of {totalPages} · Showing {paginatedProperties.length} of {filtered.length}
+              </span>
+              <div className="table-pagination-actions">
+                <button
+                  type="button"
+                  className="tbl-btn tbl-btn-view"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  className="tbl-btn tbl-btn-view"
+                  disabled={safePage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next →
+                </button>
+              </div>
+            </nav>
+          )}
         </div>
       )}
 

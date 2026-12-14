@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   useLocation,
@@ -11,7 +11,10 @@ import { useDispatch, useSelector } from "react-redux";
 import "./results.css";
 
 import FormInput from "../components/FormInput";
+import useDebounce from "../hooks/useDebounce";
 import useForm, { todayISO, validators, validateBudget } from "../hooks/useForm";
+import { useToast } from "../context/ToastContext";
+import { fetchCityWeatherApi } from "../store/propertiesApi";
 
 import {
   initialPreferences,
@@ -96,8 +99,14 @@ function PropertySkeleton() {
   );
 }
 
-// Individual property card shown in the browse grid
-function PropertyCard({ property, index, favorite, onFavorite, onOpen }) {
+// Individual property card shown in the browse grid (memoized to avoid redundant re-renders)
+const PropertyCard = memo(function PropertyCard({
+  property,
+  index,
+  favorite,
+  onFavorite,
+  onOpen,
+}) {
   const [imageFailed, setImageFailed] = useState(false);
 
   const imageSrc = imageFailed
@@ -210,7 +219,7 @@ function PropertyCard({ property, index, favorite, onFavorite, onOpen }) {
       </div>
     </article>
   );
-}
+});
 
 /* ---------- Contact / Enquiry & Visit Request Form ---------- */
 
@@ -233,6 +242,7 @@ function PropertyEnquiryForm({ property }) {
   const dispatch = useDispatch();
   const { buyer } = useBuyer();
   const { addEnquiry } = useSeller();
+  const { showToast } = useToast();
 
   const { requests, status, error } = useSelector((state) => state.visits);
   const existingRequest = requests.find(
@@ -282,6 +292,8 @@ function PropertyEnquiryForm({ property }) {
         propertyTitle: property.title,
         message: fullMessage,
       });
+
+      showToast("Enquiry sent to the property owner!");
     },
   });
 
@@ -387,7 +399,20 @@ function PropertyDetailsView({ property, favorite, onFavorite, onBack }) {
   }
 
   const [activeIndex, setActiveIndex] = useState(0);
+  const [cityWeather, setCityWeather] = useState(null);
   const currentIndex = activeIndex < gallery.length ? activeIndex : 0;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCityWeatherApi(property.city).then((result) => {
+      if (!cancelled && result) {
+        setCityWeather(result);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [property.city]);
 
   return (
     <section className="nw-detail-page">
@@ -455,6 +480,11 @@ function PropertyDetailsView({ property, favorite, onFavorite, onBack }) {
                   {property.bhk && <span className="nw-bhk">{property.bhk}</span>}
                   {property.source === "seller" && (
                     <span className="nw-owner-tag">Verified Owner Listing</span>
+                  )}
+                  {cityWeather && (
+                    <span className="nw-bhk">
+                      🌤️ {cityWeather.temperature}°C in {property.city}
+                    </span>
                   )}
                 </div>
                 <h1>{property.title}</h1>
@@ -568,15 +598,17 @@ function MissingPropertyView({ onBack }) {
 }
 
 // Filter and sort properties based on active filters and selected sort order
-function filterAndSortProperties({
+function filterAndSortProperties(
   properties,
   filters,
+  searchOverride,
   sortBy,
   showFavorites,
   favorites,
-  budgetError,
-}) {
-  const searchQuery = filters.search.trim().toLowerCase();
+  budgetError
+) {
+  const rawSearch = searchOverride !== undefined ? searchOverride : filters.search;
+  const searchQuery = String(rawSearch || "").trim().toLowerCase();
   const cityQuery = filters.location.trim().toLowerCase();
   const selectedAmenities = filters.amenities;
 
@@ -677,10 +709,13 @@ function filterAndSortProperties({
 
 /* ---------- Main Buyer Browse Page (/results) ---------- */
 
+const INITIAL_VISIBLE_COUNT = 9;
+
 function Results() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const { showToast } = useToast();
 
   const { propertyId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -702,6 +737,11 @@ function Results() {
     () => paramsToPreferences(searchParams) || preferences
   );
   const [showFilters, setShowFilters] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
+  const loadMoreRef = useRef(null);
+
+  const debouncedSearch = useDebounce(filters.search, 250);
+  const effectiveSearch = filters.search === "" ? "" : debouncedSearch;
 
   const isLoading = status === "loading";
 
@@ -721,23 +761,28 @@ function Results() {
     }
   }, [status, dispatch]);
 
-  // Collect unique city options for the location filter
-  const cities = [];
-  for (const property of properties) {
-    if (property.location && !cities.includes(property.location)) {
-      cities.push(property.location);
+  // Collect unique city options for the location filter (memoized)
+  const cities = useMemo(() => {
+    const list = [];
+    for (const property of properties) {
+      if (property.location && !list.includes(property.location)) {
+        list.push(property.location);
+      }
     }
-  }
+    return list;
+  }, [properties]);
 
-  // Calculate average monthly rent across rental properties
-  let averagePrice = 0;
-  const rentListings = properties.filter(
-    (property) => property.listingType !== "sale" && property.price > 0
-  );
-  if (rentListings.length > 0) {
+  // Calculate average monthly rent across rental properties (memoized)
+  const averagePrice = useMemo(() => {
+    const rentListings = properties.filter(
+      (property) => property.listingType !== "sale" && property.price > 0
+    );
+    if (rentListings.length === 0) {
+      return 0;
+    }
     const rentSum = rentListings.reduce((sum, item) => sum + item.price, 0);
-    averagePrice = Math.round(rentSum / rentListings.length);
-  }
+    return Math.round(rentSum / rentListings.length);
+  }, [properties]);
 
   function applyFilters(changedFilters, view = {}, options = {}) {
     const nextFilters = {
@@ -830,20 +875,33 @@ function Results() {
     });
   }
 
-  function handleOpenProperty(property) {
-    navigate({
-      pathname: `/results/${property.id}`,
-      search: location.search,
-    });
-  }
+  const handleOpenProperty = useCallback(
+    (property) => {
+      navigate({
+        pathname: `/results/${property.id}`,
+        search: location.search,
+      });
+    },
+    [navigate, location.search]
+  );
 
   function handleBackToResults() {
     navigate({ pathname: "/results", search: location.search });
   }
 
-  function handleToggleFavorite(id) {
-    dispatch(toggleFavorite(id));
-  }
+  const handleToggleFavorite = useCallback(
+    (id) => {
+      const alreadySaved = favorites.some((favId) => String(favId) === String(id));
+      dispatch(toggleFavorite(id));
+      showToast(
+        alreadySaved
+          ? "Removed from Saved Properties"
+          : "Saved to your wishlist!",
+        alreadySaved ? "warning" : "success"
+      );
+    },
+    [dispatch, favorites, showToast]
+  );
 
   const budgetValidation = validateBudget(
     filters.minBudget,
@@ -852,14 +910,42 @@ function Results() {
   );
   const budgetError = Object.values(budgetValidation)[0] || "";
 
-  const visibleProperties = filterAndSortProperties({
+  const visibleProperties = filterAndSortProperties(
     properties,
     filters,
+    effectiveSearch,
     sortBy,
     showFavorites,
     favorites,
-    budgetError,
-  });
+    budgetError
+  );
+
+  // Infinite scroll sentinel using IntersectionObserver
+  const renderedProperties = visibleProperties.slice(0, visibleCount);
+  const hasMoreProperties = renderedProperties.length < visibleProperties.length;
+
+  useEffect(() => {
+    if (!hasMoreProperties || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => prev + 6);
+        }
+      },
+      { rootMargin: "160px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreProperties, visibleProperties.length]);
 
   // Build removable filter chips for active filters
   const activeChips = [];
@@ -1022,23 +1108,40 @@ function Results() {
     }
 
     return (
-      <div className="nw-grid">
-        {visibleProperties.map((property, index) => {
-          const isFav = favorites.some(
-            (favId) => String(favId) === String(property.id)
-          );
-          return (
-            <PropertyCard
-              key={property.id}
-              property={property}
-              index={index}
-              favorite={isFav}
-              onFavorite={handleToggleFavorite}
-              onOpen={handleOpenProperty}
-            />
-          );
-        })}
-      </div>
+      <>
+        <div className="nw-grid">
+          {renderedProperties.map((property, index) => {
+            const isFav = favorites.some(
+              (favId) => String(favId) === String(property.id)
+            );
+            return (
+              <PropertyCard
+                key={property.id}
+                property={property}
+                index={index}
+                favorite={isFav}
+                onFavorite={handleToggleFavorite}
+                onOpen={handleOpenProperty}
+              />
+            );
+          })}
+        </div>
+
+        {hasMoreProperties && (
+          <div
+            ref={loadMoreRef}
+            style={{ textAlign: "center", padding: "24px 0 8px" }}
+          >
+            <button
+              type="button"
+              className="nw-pill"
+              onClick={() => setVisibleCount((prev) => prev + 6)}
+            >
+              Load more homes ({visibleProperties.length - renderedProperties.length} remaining)
+            </button>
+          </div>
+        )}
+      </>
     );
   }
 

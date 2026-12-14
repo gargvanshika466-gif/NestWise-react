@@ -402,3 +402,30 @@
     align-items: stretch;
   }
 }
+
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  border-top: 1px solid var(--nw-border);
+  background: var(--nw-bg-ivory);
+}
+
+.table-pagination-info {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nw-text-muted);
+}
+
+.table-pagination-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.table-pagination-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

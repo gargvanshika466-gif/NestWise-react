@@ -1,165 +1,103 @@
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Navigate
-} from "react-router-dom";
-
+import { Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Provider } from "react-redux";
 
-import Home from "./pages/Home";
-import Login from "./pages/login";
-import Signup from "./pages/signup";
-import ListProperty from "./pages/ListProperty";
-import BuyerPage from "./pages/BuyerPage";
-import Results from "./pages/Results";
-
+import ErrorBoundary from "./components/ErrorBoundary";
 import BuyerLayout from "./components/BuyerLayout";
 import { BuyerProvider } from "./context/BuyerContext";
+import { ToastProvider } from "./context/ToastContext";
 import { store } from "./store/buyerStore";
-
 import { SellerProvider } from "./Content/SellerContext";
 
-import SellerPage from "./pages/seller/SellerPage";
-import Dashboard from "./pages/seller/Dashboard";
-import PublishProperty from "./pages/seller/PublishProperty";
-import MyProperties from "./pages/seller/MyProperties";
-import PropertyView from "./pages/seller/PropertyView";
-import BuyerEnquiries from "./pages/seller/BuyerEnquiries";
-import Status from "./pages/seller/Status";
-import EditProperty from "./pages/seller/EditProperty";
+// Route-level code splitting & lazy loading
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/login"));
+const Signup = lazy(() => import("./pages/signup"));
+const ListProperty = lazy(() => import("./pages/ListProperty"));
+const BuyerPage = lazy(() => import("./pages/BuyerPage"));
+const Results = lazy(() => import("./pages/Results"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+
+const SellerPage = lazy(() => import("./pages/seller/SellerPage"));
+const Dashboard = lazy(() => import("./pages/seller/Dashboard"));
+const PublishProperty = lazy(() => import("./pages/seller/PublishProperty"));
+const MyProperties = lazy(() => import("./pages/seller/MyProperties"));
+const PropertyView = lazy(() => import("./pages/seller/PropertyView"));
+const BuyerEnquiries = lazy(() => import("./pages/seller/BuyerEnquiries"));
+const Status = lazy(() => import("./pages/seller/Status"));
+const EditProperty = lazy(() => import("./pages/seller/EditProperty"));
+
+function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        minHeight: "50vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        background: "var(--nw-bg-ivory)",
+        color: "var(--nw-text-muted)",
+        fontFamily: "var(--nw-font-body)",
+        fontSize: "14px",
+        fontWeight: 600,
+      }}
+    >
+      Loading NestWise...
+    </div>
+  );
+}
 
 function App() {
   return (
-    <Provider store={store}>
-      <BuyerProvider>
-        <SellerProvider>
+    <ErrorBoundary>
+      <Provider store={store}>
+        <ToastProvider>
+          <BuyerProvider>
+            <SellerProvider>
+              <BrowserRouter>
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <Routes>
+                    {/* Home */}
+                    <Route path="/" element={<Home />} />
 
-          <BrowserRouter>
+                    {/* Auth */}
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/signup" element={<Signup />} />
 
-            <Routes>
+                    {/* Buyer */}
+                    <Route element={<BuyerLayout />}>
+                      <Route path="/buyer" element={<BuyerPage />} />
+                      <Route path="/results/:propertyId?" element={<Results />} />
+                    </Route>
 
-              {/* Home */}
-              <Route
-                path="/"
-                element={<Home />}
-              />
+                    {/* Quick List Property */}
+                    <Route path="/list-property" element={<ListProperty />} />
 
-              {/* Login */}
-              <Route
-                path="/login"
-                element={<Login />}
-              />
+                    {/* Seller (Protected Route Layout + Nested Routes) */}
+                    <Route path="/seller" element={<SellerPage />}>
+                      <Route index element={<Navigate to="dashboard" replace />} />
+                      <Route path="dashboard" element={<Dashboard />} />
+                      <Route path="publish" element={<PublishProperty />} />
+                      <Route path="properties" element={<MyProperties />} />
+                      <Route path="properties/:id" element={<PropertyView />} />
+                      <Route path="properties/:id/edit" element={<EditProperty />} />
+                      <Route path="enquiries" element={<BuyerEnquiries />} />
+                      <Route path="status" element={<Status />} />
+                      <Route path="*" element={<Navigate to="dashboard" replace />} />
+                    </Route>
 
-              {/* Signup */}
-              <Route
-                path="/signup"
-                element={<Signup />}
-              />
-
-              {/* ================= BUYER ================= */}
-
-              {/* Buyer main page */}
-              <Route element={<BuyerLayout />}>
-
-                <Route
-                  path="/buyer"
-                  element={<BuyerPage />}
-                />
-
-                {/* Results page
-                    /results
-                    /results/3
-                */}
-                <Route
-                  path="/results/:propertyId?"
-                  element={<Results />}
-                />
-
-              </Route>
-
-              {/* ================= OTHER PAGES ================= */}
-
-              <Route
-                path="/list-property"
-                element={<ListProperty />}
-              />
-
-              {/* ================= SELLER ================= */}
-
-              <Route
-                path="/seller"
-                element={<SellerPage />}
-              >
-
-                {/* /seller -> /seller/dashboard */}
-                <Route
-                  index
-                  element={
-                    <Navigate
-                      to="dashboard"
-                      replace
-                    />
-                  }
-                />
-
-                {/* Seller Dashboard */}
-                <Route
-                  path="dashboard"
-                  element={<Dashboard />}
-                />
-
-                {/* Publish Property */}
-                <Route
-                  path="publish"
-                  element={<PublishProperty />}
-                />
-
-                {/* My Properties */}
-                <Route
-                  path="properties"
-                  element={<MyProperties />}
-                />
-
-                {/* View Property */}
-                <Route
-                  path="properties/:id"
-                  element={<PropertyView />}
-                />
-
-                {/* Edit Property */}
-                <Route
-                  path="properties/:id/edit"
-                  element={<EditProperty />}
-                />
-
-                {/* Buyer Enquiries */}
-                <Route
-                  path="enquiries"
-                  element={<BuyerEnquiries />}
-                />
-
-                {/* Status */}
-                <Route
-                  path="status"
-                  element={<Status />}
-                />
-
-                {/* Fallback */}
-                <Route
-                  path="*"
-                  element={<Navigate to="dashboard" replace />}
-                />
-
-              </Route>
-
-            </Routes>
-
-          </BrowserRouter>
-
-        </SellerProvider>
-      </BuyerProvider>
-    </Provider>
+                    {/* Top-level 404 Not Found Route */}
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </BrowserRouter>
+            </SellerProvider>
+          </BuyerProvider>
+        </ToastProvider>
+      </Provider>
+    </ErrorBoundary>
   );
 }
 
