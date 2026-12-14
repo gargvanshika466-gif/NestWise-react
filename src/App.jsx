@@ -10,12 +10,12 @@ import { store } from "./store/buyerStore";
 import { SellerProvider } from "./Content/SellerContext";
 
 // Route-level code splitting & lazy loading
-const Home = lazy(() => import("./pages/Home"));
+const Home = lazy(() => import("./pages/home/Home"));
 const Login = lazy(() => import("./pages/login"));
 const Signup = lazy(() => import("./pages/signup"));
-const ListProperty = lazy(() => import("./pages/ListProperty"));
-const BuyerPage = lazy(() => import("./pages/BuyerPage"));
-const Results = lazy(() => import("./pages/Results"));
+const ListProperty = lazy(() => import("./pages/seller/ListProperty"));
+const BuyerPage = lazy(() => import("./pages/buyer/BuyerPage"));
+const Results = lazy(() => import("./pages/buyer/Results"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const SellerPage = lazy(() => import("./pages/seller/SellerPage"));

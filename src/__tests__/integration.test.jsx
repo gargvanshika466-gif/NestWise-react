@@ -8,10 +8,10 @@ import { ToastProvider } from "../context/ToastContext";
 import { clearFavorites, store, syncSharedProperties } from "../store/buyerStore";
 import { initializeSharedProperties, SELLER_PROPERTIES_KEY } from "../store/sharedProperties";
 
-import Home from "../pages/Home";
-import Results from "../pages/Results";
+import Home from "../pages/home/Home";
+import Results from "../pages/buyer/Results";
 import BuyerLayout from "../components/BuyerLayout";
-import BuyerPage from "../pages/BuyerPage";
+import BuyerPage from "../pages/buyer/BuyerPage";
 import SellerPage from "../pages/seller/SellerPage";
 import Dashboard from "../pages/seller/Dashboard";
 import Login from "../pages/login";

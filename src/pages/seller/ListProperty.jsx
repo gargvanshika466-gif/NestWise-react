@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useSeller } from "../Content/SellerContext";
+import { useSeller } from "../../Content/SellerContext";
 import "./ListProperty.css";
 
 const AMENITIES_LIST = [
