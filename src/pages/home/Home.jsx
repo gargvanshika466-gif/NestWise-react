@@ -272,22 +272,7 @@ function Home() {
       {/* ── NAVBAR ── */}
       <nav className="navbar" id="home" aria-label="Main navigation">
         <Link to="/" className="logo">
-          <span className="logo-icon" aria-hidden="true">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10.5z" />
-              <path d="M9 21V12h6v9" />
-            </svg>
-          </span>
-          <span>NestWise</span>
+          <img className="brand-logo-image" src="/nestwise-logo-v3.png?v=3" alt="NestWise" />
         </Link>
 
         <div className="nav-links">
@@ -656,22 +641,11 @@ function Home() {
           <div className="footer-content">
             <div className="footer-brand">
               <div className="footer-logo">
-                <span className="logo-icon" aria-hidden="true">
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10.5z" />
-                    <path d="M9 21V12h6v9" />
-                  </svg>
-                </span>
-                <span>NestWise</span>
+                <img
+                  className="brand-logo-image footer-logo-image"
+                  src="/nestwise-logo-v3.png?v=3"
+                  alt="NestWise"
+                />
               </div>
               <p className="footer-desc">
                 A thoughtful, direct-to-owner platform to rent and buy homes
